@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VibeTasks</title>
+<meta name="description" content="Hausaufgaben, Arbeiten und Stundenplan in einer schnellen App. Native Windows-App, Open Source.">
+<meta property="og:title" content="VibeTasks">
+<meta property="og:description" content="Homework, exams and your timetable in one fast app. A native Windows app written in Rust, open source.">
+<meta property="og:image" content="https://henny263462.github.io/vibetasks/shots/share.png">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+<script>
+  let saved = null;
+  try { saved = localStorage.getItem("vibetasks-language"); } catch {}
+  document.documentElement.lang = saved || (navigator.language.startsWith("de") ? "de" : "en");
+</script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="logo.svg" alt="" width="26" height="26">VibeTasks</a>
+  <nav>
+    <a href="https://henny263462.github.io/vibe/"><span lang="de">Alle Apps</span><span lang="en">All apps</span></a>
+    <a href="https://github.com/Henny263462/vibetasks">GitHub</a>
+    <button id="language" type="button"><span lang="de">English</span><span lang="en">Deutsch</span></button>
+  </nav>
+</header>
+
+<main>
+  <section class="start">
+    <h1><span lang="de">Hausaufgaben, einfach aufgeschrieben</span><span lang="en">Homework, simply written down</span></h1>
+    <p>
+      <span lang="de">Schreib „Mathe S. 42 bis Freitag“, und VibeTasks weiß Fach und Datum. Mit Kalender, Stundenplan und Erinnerungen. Eine native App in Rust, der Quellcode ist offen.</span>
+      <span lang="en">Write “Math p. 42 by Friday” and VibeTasks knows the subject and the date. With a calendar, a timetable and reminders. A native app in Rust, and the source is open.</span>
+    </p>
+    <div class="go">
+      <a class="button" href="https://github.com/Henny263462/vibetasks/releases/latest/download/VibeTasks-Setup.exe"><span lang="de">Für Windows laden</span><span lang="en">Download for Windows</span></a>
+      <a class="calm" href="https://github.com/Henny263462/vibetasks"><span lang="de">Quellcode ansehen</span><span lang="en">View the source</span></a>
+      <p class="hint">
+        <span lang="de">Für Windows 10 und 11. Es gibt auch eine <a href="https://github.com/Henny263462/vibetasks/releases/latest/download/VibeTasks.exe">portable Version</a> ohne Installation. Beim ersten Start kann Windows warnen, weil die Datei nicht signiert ist.</span>
+        <span lang="en">For Windows 10 and 11. There is also a <a href="https://github.com/Henny263462/vibetasks/releases/latest/download/VibeTasks.exe">portable version</a> without installation. Windows may warn on the first start because the file is not signed.</span>
+      </p>
+    </div>
+    <picture>
+      <source srcset="shots/start-dark.webp" media="(prefers-color-scheme: dark)">
+      <img class="shot" src="shots/start-light.webp" width="1424" height="745" alt="Die Aufgabenliste, daneben eine Mathearbeit mit Notizen und Datum">
+    </picture>
+  </section>
+
+  <section class="part">
+    <div>
+      <h2><span lang="de">Tippen statt Formulare</span><span lang="en">Typing instead of forms</span></h2>
+      <p>
+        <span lang="de">Fach, Datum und Arbeiten werden erkannt, während du schreibst. „Nächste Stunde“ versteht VibeTasks auch, denn es kennt deinen Stundenplan.</span>
+        <span lang="en">Subject, date and exams are recognized while you write. VibeTasks also understands “next lesson”, because it knows your timetable.</span>
+      </p>
+      <p>
+        <span lang="de">Mit <strong>Strg Alt H</strong> geht das aus jeder App heraus.</span>
+        <span lang="en"><strong>Ctrl Alt H</strong> lets you do that from any app.</span>
+      </p>
+    </div>
+    <picture>
+      <source srcset="shots/write-dark.webp" media="(prefers-color-scheme: dark)">
+      <img class="shot" src="shots/write-light.webp" width="1424" height="745" loading="lazy" alt="Beim Tippen erscheinen Fach und Datum unter dem Feld">
+    </picture>
+  </section>
+
+  <section class="part">
+    <div>
+      <h2><span lang="de">Dein Stundenplan denkt mit</span><span lang="en">Your timetable thinks along</span></h2>
+      <p>
+        <span lang="de">Trag deine Stunden einmal ein. Danach landet jede Hausaufgabe von selbst auf der nächsten Stunde, und du siehst im Plan, wo etwas fällig ist.</span>
+        <span lang="en">Enter your lessons once. After that, homework lands on the next lesson by itself, and the timetable shows where something is due.</span>
+      </p>
+      <p>
+        <span lang="de">Doppelstunden, A- und B-Wochen und eigene Zeiten gehen auch. Stunden verschiebst du durch Ziehen.</span>
+        <span lang="en">Double lessons, A and B weeks and your own times work too. Drag a lesson to move it.</span>
+      </p>
+    </div>
+    <picture>
+      <source srcset="shots/table-dark.webp" media="(prefers-color-scheme: dark)">
+      <img class="shot" src="shots/table-light.webp" width="1424" height="745" loading="lazy" alt="Ein Stundenplan mit Fächern, Räumen und fälligen Aufgaben">
+    </picture>
+  </section>
+
+  <section class="part">
+    <div>
+      <h2><span lang="de">Der Monat auf einen Blick</span><span lang="en">The month at a glance</span></h2>
+      <p>
+        <span lang="de">Im Kalender stechen Arbeiten heraus. Rechts steht, was an dem Tag fällig ist und welche Stunden du hast.</span>
+        <span lang="en">Exams stand out in the calendar. On the right you see what is due that day and which lessons you have.</span>
+      </p>
+      <p>
+        <span lang="de">Windows erinnert dich am Abend davor, bei Arbeiten schon ein paar Tage früher. Auch wenn VibeTasks geschlossen ist.</span>
+        <span lang="en">Windows reminds you the evening before, and a few days earlier for exams. Even when VibeTasks is closed.</span>
+      </p>
+    </div>
+    <picture>
+      <source srcset="shots/month-dark.webp" media="(prefers-color-scheme: dark)">
+      <img class="shot" src="shots/month-light.webp" width="1424" height="745" loading="lazy" alt="Ein Monatskalender mit Aufgaben und Arbeiten">
+    </picture>
+  </section>
+
+  <section class="part even">
+    <div>
+      <h2><span lang="de">Bleibt bei dir</span><span lang="en">Stays with you</span></h2>
+      <p>
+        <span lang="de">Alles liegt in einer Datenbank auf deinem Computer. Es gibt kein Konto und keinen Server. Sieben Tage Sicherung macht VibeTasks von selbst, und du kannst alles als Datei speichern.</span>
+        <span lang="en">Everything is in a database on your computer. There is no account and no server. VibeTasks keeps seven days of backups by itself, and you can save everything as a file.</span>
+      </p>
+    </div>
+    <div>
+      <h2><span lang="de">Immer aktuell</span><span lang="en">Always up to date</span></h2>
+      <p>
+        <span lang="de">Updates lädt VibeTasks von GitHub. Du entscheidest zwischen fertigen Versionen und dem Dev-Kanal mit jeder neuen Änderung.</span>
+        <span lang="en">VibeTasks loads updates from GitHub. You decide between finished versions and the dev channel with every new change.</span>
+      </p>
+    </div>
+  </section>
+
+  <section class="part" id="build">
+    <div>
+      <h2><span lang="de">Selbst bauen</span><span lang="en">Build it yourself</span></h2>
+      <p>
+        <span lang="de">Dafür brauchst du Windows 10 oder 11, Git, <a href="https://rustup.rs">Rust</a> und die C++-Werkzeuge von Visual Studio.</span>
+        <span lang="en">For that you need Windows 10 or 11, Git, <a href="https://rustup.rs">Rust</a> and the C++ build tools of Visual Studio.</span>
+      </p>
+    </div>
+    <pre><code>git clone https://github.com/Henny263462/vibetasks
+cd vibetasks
+cargo build --release
+.\target\release\vibetasks.exe</code></pre>
+  </section>
+</main>
+
+<footer>
+  <p>
+    <span lang="de">VibeTasks ist der Nachfolger von Hausi. Die Oberfläche gibt es auf Deutsch und Englisch. Lizenz: <a href="https://github.com/Henny263462/vibetasks/blob/main/LICENSE">AGPL-3.0</a>.</span>
+    <span lang="en">The interface speaks English and German. License: <a href="https://github.com/Henny263462/vibetasks/blob/main/LICENSE">AGPL-3.0</a>.</span>
+  </p>
+</footer>
+<script>
+  document.getElementById("language").addEventListener("click", () => {
+    const next = document.documentElement.lang === "de" ? "en" : "de";
+    document.documentElement.lang = next;
+    try { localStorage.setItem("vibetasks-language", next); } catch {}
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+[package]
+name = "vibetasks-core"
+version.workspace = true
+license.workspace = true
+edition = "2024"
+
+[dependencies]
+jiff = { version = "1", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+vibetasks-lang = { path = "../lang" }

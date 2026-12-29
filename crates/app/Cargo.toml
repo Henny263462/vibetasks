@@ -1,0 +1,27 @@
+[package]
+name = "vibetasks"
+version.workspace = true
+license.workspace = true
+edition = "2024"
+
+[features]
+drive = ["gpui/test-support", "gpui_platform/test-support"]
+
+[dependencies]
+anyhow = "1"
+dirs = "6"
+futures = "0.3"
+gpui = "0.3"
+gpui-component = { version = "1.2", default-features = false, features = ["gpui-pre"] }
+gpui_platform = "0.3"
+jiff = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+vibetasks-core = { path = "../core" }
+vibetasks-lang = { path = "../lang" }
+vibetasks-store = { path = "../store" }
+vibetasks-update = { path = "../update" }
+vibetasks-win = { path = "../win" }
+
+[build-dependencies]
+winresource = "0.1"
