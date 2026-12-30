@@ -11,7 +11,7 @@ use vibetasks_store::book::Change;
 
 impl Main {
     fn past(&self, cx: &Context<Self>) -> Vec<Task> {
-        let mut tasks: Vec<Task> = data(cx).read(cx).book.tasks.iter().filter(|task| task.done.is_some()).cloned().collect();
+        let mut tasks: Vec<Task> = data(cx).read(cx).book.tasks.iter().filter(|task| task.done.is_some() && !task.hidden).cloned().collect();
         tasks.sort_by_key(|task| std::cmp::Reverse(task.done));
         tasks
     }
@@ -23,7 +23,11 @@ impl Main {
             text: many(tasks.len(), "1 task is deleted.", "{} tasks are deleted."),
             yes: t("Delete").into(),
             act: std::rc::Rc::new(move |_, cx| {
-                let changes = tasks.iter().map(|task| Change::NoTask(task.id)).collect();
+                let clear = |task: &Task| match task.list {
+                    Some(_) => Change::Task(Task { hidden: true, ..task.clone() }),
+                    None => Change::NoTask(task.id),
+                };
+                let changes = tasks.iter().map(clear).collect();
                 data(cx).update(cx, |data, cx| data.tell(t("Deleted"), changes, cx));
             }),
         });

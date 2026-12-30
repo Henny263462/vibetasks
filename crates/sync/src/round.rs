@@ -115,6 +115,11 @@ impl Round<'_> {
             places.iter().filter(|place| place.kind == LIST && place.accepted).filter_map(|place| Some((Id::read(&place.id)?, place))).collect();
         for (id, place) in &open {
             let list = List { id: *id, name: place.name.clone(), owner: place.owner.clone(), role: role(place), gone: false };
+            if self.book.list(*id).is_none()
+                && let Some(old) = self.base.remove(id)
+            {
+                self.store.agree(&[], *id, &old, &Rows::new())?;
+            }
             if self.book.list(*id) != Some(&list) {
                 self.keep(vec![Change::List(list)])?;
                 changed = true;

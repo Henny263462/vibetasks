@@ -15,7 +15,7 @@ use vibetasks_store::book::Book;
 const SHOWN: usize = 3;
 
 fn due(book: &Book, date: Date) -> Vec<Task> {
-    let mut tasks: Vec<_> = book.tasks.iter().filter(|task| task.due == Some(date)).cloned().collect();
+    let mut tasks: Vec<_> = book.tasks.iter().filter(|task| task.due == Some(date) && !task.hidden).cloned().collect();
     sort(&mut tasks);
     tasks.sort_by_key(|task| task.done.is_some());
     tasks

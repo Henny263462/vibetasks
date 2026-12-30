@@ -8000,6 +8000,7 @@ dependencies = [
  "vibetasks-core",
  "vibetasks-lang",
  "vibetasks-store",
+ "vibetasks-sync",
  "vibetasks-update",
  "vibetasks-win",
  "winresource",

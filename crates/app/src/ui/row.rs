@@ -1,5 +1,5 @@
-use super::widgets::{chip, icon};
-use super::window::Main;
+use super::widgets::{chip, icon, tip};
+use super::window::{Main, Only};
 use crate::data::data;
 use crate::days::near;
 use crate::theme::{Colors, hue};
@@ -41,6 +41,8 @@ impl Main {
         };
         let late = range == Some(Range::Late);
         let note = task.note.lines().find(|line| !line.trim().is_empty()).map(str::to_string);
+        let list = task.list.filter(|id| self.only != Some(Only::List(*id))).and_then(|id| data(cx).read(cx).book.list(id));
+        let list = list.map(|list| div().id(("shared", id.short())).child(icon("users", 14., c.low)).tooltip(tip(list.name.clone(), "")));
         let words = div()
             .flex_1()
             .min_w_0()
@@ -56,7 +58,7 @@ impl Main {
             )
             .children(note.map(|note| div().truncate().text_size(px(12.5)).line_height(px(17.)).text_color(c.low).child(note)));
         div()
-            .id(("task", id))
+            .id(("task", id.short()))
             .min_h(px(44.))
             .px(px(12.))
             .py(px(8.))
@@ -70,6 +72,7 @@ impl Main {
             .when(!on, |row| row.hover(move |style| style.bg(hover)))
             .child(self.tick(task, color, 20., c, cx))
             .child(words)
+            .children(list)
             .when(task.kind == Kind::Exam, |row| row.child(chip(t("Exam"), c.danger.into(), c)))
             .children(subject.map(|subject| chip(subject.name, color, c)))
             .children(day.map(|day| div().flex_none().text_size(px(12.5)).text_color(if late { c.danger } else { c.mid }).child(day)))

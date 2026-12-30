@@ -7,6 +7,7 @@ use gpui::{
 };
 use serde::Deserialize;
 use std::time::Duration;
+use vibetasks_core::Id;
 use vibetasks_store::book::{Book, Change};
 
 #[derive(Deserialize)]
@@ -14,7 +15,7 @@ use vibetasks_store::book::{Book, Change};
 enum Step {
     Say(String),
     Book(Book),
-    Open(u64),
+    Open(Id),
     Small,
     Key(String),
     Type(String),
@@ -27,6 +28,9 @@ enum Step {
     Shot(String),
     Desk(Option<[f32; 2]>, String),
     Wait(u64),
+    Part(usize),
+    Turn(bool),
+    Made(String),
 }
 
 fn at(spot: [f32; 2]) -> Point<Pixels> {
@@ -61,12 +65,16 @@ pub fn start(handle: AnyWindowHandle, main: Entity<Main>, cx: &mut App) {
     let steps: Vec<Step> =
         std::fs::read(path).map_err(anyhow::Error::from).and_then(|text| Ok(serde_json::from_slice(&text)?)).expect("drive script");
     cx.spawn(async move |cx: &mut AsyncApp| {
+        let mut in_desk = false;
         for step in steps {
+            if let Step::Turn(desk) = step {
+                in_desk = desk;
+            }
             let pause = match &step {
                 Step::Wait(time) => *time,
                 _ => 0,
             };
-            let handle = cx.update(|cx| stage(cx).read(cx).quick).unwrap_or(handle);
+            let handle = cx.update(|cx| if in_desk { main.read(cx).desk_window() } else { stage(cx).read(cx).quick }).unwrap_or(handle);
             let done = handle.update(cx, |_, window, cx| run(step, &main, window, cx));
             if let Err(error) = done {
                 eprintln!("{error:#}");
@@ -83,8 +91,7 @@ fn run(step: Step, main: &Entity<Main>, window: &mut Window, cx: &mut App) {
     match step {
         Step::Say(text) => main.update(cx, |main, cx| main.say(text, false, cx)),
         Step::Book(book) => data(cx).update(cx, |data, cx| {
-            while data.fresh() < book.last() {}
-            let subjects = book.subjects.into_iter().map(Change::Subject);
+            let subjects = book.lists.into_iter().map(Change::List).chain(book.subjects.into_iter().map(Change::Subject));
             let lessons = book.lessons.into_iter().map(Change::Lesson);
             let changes = subjects.chain(lessons).chain(book.tasks.into_iter().map(Change::Task)).chain([Change::Frame(book.frame)]);
             data.make(changes.collect(), cx);
@@ -137,7 +144,9 @@ fn run(step: Step, main: &Entity<Main>, window: &mut Window, cx: &mut App) {
             Ok(image) => image.save(path).expect("shot"),
             Err(error) => eprintln!("shot: {error:#}"),
         },
-        Step::Wait(_) => {}
+        Step::Wait(_) | Step::Turn(_) => {}
+        Step::Made(path) => std::fs::write(path, main.read(cx).made_link(cx)).expect("link"),
+        Step::Part(part) => main.update(cx, |main, cx| main.settings(part, window, cx)),
         Step::Desk(spot, path) => {
             let Some(handle) = main.read(cx).desk_window() else { return eprintln!("no settings window") };
             let _ = handle.update(cx, |_, window, cx| {

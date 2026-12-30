@@ -75,6 +75,16 @@ impl Form {
         let dues = dues.collect();
         let kinds =
             KINDS.map(|(name, kind)| pill(name, t(name), kind == found.kind, c).on_click(cx.listener(move |form, _, _, cx| form.set_kind(kind, cx))));
+        let lists = self.lists(cx);
+        let lists = (lists.len() > 1).then(|| {
+            let pills = lists.into_iter().enumerate().map(|(at, (id, name))| {
+                pill(("list", at), name, id == self.list, c).on_click(cx.listener(move |form, _, _, cx| {
+                    form.list = id;
+                    cx.notify();
+                }))
+            });
+            pills.collect::<Vec<_>>()
+        });
         let days = day.map(|day| (month(day), self.days(day, c, cx)));
         div()
             .flex()
@@ -83,6 +93,7 @@ impl Form {
             .child(self.row(Stop::Due, t("Due"), dues, c, window, cx))
             .children(days.map(|(name, days)| self.row(Stop::Day, name, days, c, window, cx)))
             .child(self.row(Stop::Kind, t("Type"), kinds.into(), c, window, cx))
+            .children(lists.map(|lists| self.row(Stop::List, t("List"), lists, c, window, cx)))
     }
 
     fn foot(&self, ready: bool, c: &Colors, window: &Window, cx: &mut Context<Self>) -> Div {

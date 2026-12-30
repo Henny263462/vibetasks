@@ -3,14 +3,14 @@ use super::window::Main;
 use crate::data::data;
 use crate::days::today;
 use gpui::{Context, Pixels, Point};
-use vibetasks_core::Date;
 use vibetasks_core::days::shift;
 use vibetasks_core::model::{Kind, Task};
+use vibetasks_core::{Date, Id};
 use vibetasks_lang::{many, t, tf};
 use vibetasks_store::book::Change;
 
 impl Main {
-    pub(super) fn task_menu(&mut self, id: u64, at: Point<Pixels>, cx: &mut Context<Self>) {
+    pub(super) fn task_menu(&mut self, id: Id, at: Point<Pixels>, cx: &mut Context<Self>) {
         let state = data(cx).read(cx);
         let Some(task) = state.book.task(id).cloned() else { return };
         let next = state.next(task.subject);
@@ -26,7 +26,8 @@ impl Main {
         let mut rows = vec![Row::new(if done { "undo" } else { "check" }, if done { t("Not done yet") } else { t("Done") }, move |_, cx| {
             data(cx).update(cx, |data, cx| data.flip(id, cx));
         })];
-        if !done {
+        let edits = state.book.may_edit(&task);
+        if !done && edits {
             rows.push(day("sun", t("Today").into(), Some(today())));
             rows.push(day("right", t("Tomorrow").into(), Some(shift(today(), 1))));
             rows.extend(next.map(|next| day("table", tf("Next lesson, {}", &[&crate::days::exact(next)]), Some(next))));
@@ -36,16 +37,17 @@ impl Main {
                 data(cx).update(cx, |data, cx| drop(data.make(vec![Change::Task(task)], cx)));
             }));
         }
-        rows.push(
-            Row::new("trash", t("Delete"), move |_, cx| data(cx).update(cx, |data, cx| data.tell(t("Deleted"), vec![Change::NoTask(id)], cx))).bad(),
-        );
+        if edits {
+            rows.push(Row::new("trash", t("Delete"), move |_, cx| data(cx).update(cx, |data, cx| data.remove(id, cx))).bad());
+        }
         self.menu = Some(Menu { at, rows });
         cx.notify();
     }
 
-    pub(super) fn subject_menu(&mut self, id: u64, at: Point<Pixels>, cx: &mut Context<Self>) {
+    pub(super) fn subject_menu(&mut self, id: Id, at: Point<Pixels>, cx: &mut Context<Self>) {
         let (edit, gone) = (cx.weak_entity(), cx.weak_entity());
-        let rows = vec![
+        let guest = data(cx).read(cx).book.subject(id).is_some_and(|subject| subject.guest);
+        let mut rows = vec![
             Row::new("edit", t("Edit"), move |window, cx| {
                 let _ = edit.update(cx, |main, cx| main.edit_subject(Some(id), window, cx));
             }),
@@ -54,11 +56,14 @@ impl Main {
             })
             .bad(),
         ];
+        if guest {
+            rows.pop();
+        }
         self.menu = Some(Menu { at, rows });
         cx.notify();
     }
 
-    pub(super) fn ask_subject(&mut self, id: u64, cx: &mut Context<Self>) {
+    pub(super) fn ask_subject(&mut self, id: Id, cx: &mut Context<Self>) {
         let book = &data(cx).read(cx).book;
         let Some(subject) = book.subject(id) else { return };
         let lessons = book.lessons.iter().filter(|lesson| lesson.subject == id).count();

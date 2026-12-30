@@ -1,20 +1,23 @@
 use super::covers::{Menu, Question, Toast};
 use super::desk::Desk;
 use super::detail::{Close, Detail};
+use super::enlist::Enlist;
 use super::lesson::LessonEdit;
 use super::quick::{Added, Quick};
+use super::share::Share;
 use super::subject::SubjectEdit;
 use crate::data::{Told, data};
 use crate::days::today;
+use crate::link::link;
 use crate::renew::renew;
 use crate::shelf::shelf;
 use crate::theme::{self, FONT, colors};
 use gpui::{Context, Entity, FocusHandle, Focusable, KeyDownEvent, Subscription, Window, div, prelude::*, px};
 use gpui_component::input::{InputEvent, InputState};
-use vibetasks_core::Date;
 use vibetasks_core::days::monday;
+use vibetasks_core::{Date, Id};
 use vibetasks_lang::t;
-use vibetasks_store::book::Change;
+use vibetasks_store::Undo;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum View {
@@ -24,9 +27,17 @@ pub enum View {
     Done,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Only {
+    Subject(Id),
+    List(Id),
+}
+
 pub(super) enum Editor {
     Subject(SubjectEdit),
     Lesson(LessonEdit),
+    Share(Entity<Share>),
+    Enlist(Entity<Enlist>),
 }
 
 pub struct Main {
@@ -34,7 +45,7 @@ pub struct Main {
     pub(super) search: Entity<InputState>,
     pub(super) quick: Entity<Quick>,
     pub(super) view: View,
-    pub(super) only: Option<u64>,
+    pub(super) only: Option<Only>,
     pub(super) exams: bool,
     pub(super) month: Date,
     pub(super) day: Date,
@@ -45,7 +56,7 @@ pub struct Main {
     pub(super) editor: Option<Editor>,
     pub(super) desk: Option<Desk>,
     pub(super) toast: Option<Toast>,
-    pub(super) undo: Option<Vec<Change>>,
+    pub(super) undo: Option<Undo>,
     today: Date,
     closing: Option<Subscription>,
     _watch: Vec<Subscription>,
@@ -58,6 +69,7 @@ impl Main {
         let watch = vec![
             cx.observe(&shelf(cx), |_, _, cx| cx.notify()),
             cx.observe(&data(cx), |main, _, cx| main.follow(cx)),
+            cx.observe(&link(cx), |_, _, cx| cx.notify()),
             cx.subscribe(&data(cx), |main, _, told: &Told, cx| match told {
                 Told::Note(text) => main.say(text.clone(), false, cx),
                 Told::Bad(text) => main.say(text.clone(), true, cx),
@@ -119,7 +131,12 @@ impl Main {
             }
             self.today = today;
         }
-        if self.only.is_some_and(|id| data(cx).read(cx).book.subject(id).is_none()) {
+        let book = &data(cx).read(cx).book;
+        let is_gone = self.only.is_some_and(|only| match only {
+            Only::Subject(id) => book.subject(id).is_none(),
+            Only::List(id) => book.list(id).is_none(),
+        });
+        if is_gone {
             self.only = None;
         }
         cx.notify();
@@ -134,7 +151,7 @@ impl Main {
         cx.notify();
     }
 
-    pub fn pick(&mut self, id: Option<u64>, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn pick(&mut self, id: Option<Id>, window: &mut Window, cx: &mut Context<Self>) {
         let quick = self.quick.read(cx).input.focus_handle(cx).contains_focused(window, cx);
         let held = quick || self.detail.as_ref().is_some_and(|detail| detail.read(cx).has_focus(window, cx));
         if let Some(old) = self.detail.take() {
@@ -165,7 +182,7 @@ impl Main {
     pub(super) fn back(&mut self, cx: &mut Context<Self>) {
         self.toast = None;
         if let Some(back) = self.undo.take() {
-            data(cx).update(cx, |data, cx| drop(data.make(back, cx)));
+            data(cx).update(cx, |data, cx| data.back(back, cx));
         }
         cx.notify();
     }

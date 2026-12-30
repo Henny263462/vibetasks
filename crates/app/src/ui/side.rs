@@ -1,10 +1,11 @@
 use super::widgets::{dot, heading, icon, small_icon, tip};
-use super::window::{Main, View};
+use super::window::{Main, Only, View};
 use crate::data::data;
 use crate::days::{near, now, today};
 use crate::theme::{Colors, hue};
 use gpui::{Context, Div, FontWeight, MouseButton, MouseDownEvent, Stateful, div, prelude::*, px};
 use gpui_component::input::Input;
+use vibetasks_core::Id;
 use vibetasks_core::days::away;
 use vibetasks_core::hours::clock;
 use vibetasks_core::model::Subject;
@@ -13,7 +14,7 @@ use vibetasks_lang::{many, t, tf};
 pub(super) const PLACES: [(View, &str, &str); 4] =
     [(View::Tasks, "task", "Tasks"), (View::Calendar, "calendar", "Calendar"), (View::Table, "table", "Timetable"), (View::Done, "checks", "Done")];
 
-fn line(row: Stateful<Div>, on: bool, c: &Colors) -> Stateful<Div> {
+pub(super) fn line(row: Stateful<Div>, on: bool, c: &Colors) -> Stateful<Div> {
     let hover = c.hover;
     row.h(px(34.))
         .pl(px(10.))
@@ -32,14 +33,14 @@ fn line(row: Stateful<Div>, on: bool, c: &Colors) -> Stateful<Div> {
 
 impl Main {
     fn subject_row(&self, subject: &Subject, count: usize, c: &Colors, cx: &mut Context<Self>) -> Stateful<Div> {
-        let (id, on) = (subject.id, self.only == Some(subject.id) && self.view == View::Tasks);
-        line(div().id(("own", id)), on, c)
+        let (id, on) = (subject.id, self.only == Some(Only::Subject(subject.id)) && self.view == View::Tasks);
+        line(div().id(("own", id.short())), on, c)
             .child(div().w(px(16.)).flex().justify_center().child(dot(10., hue(&subject.color, c))))
             .child(div().flex_1().min_w_0().truncate().child(subject.name.clone()))
             .when(count > 0, |row| row.child(div().text_size(px(12.)).text_color(c.low).child(count.to_string())))
             .on_mouse_down(MouseButton::Right, cx.listener(move |main, event: &MouseDownEvent, _, cx| main.subject_menu(id, event.position, cx)))
             .on_click(cx.listener(move |main, _, window, cx| {
-                let only = if on { None } else { Some(id) };
+                let only = if on { None } else { Some(Only::Subject(id)) };
                 main.go(View::Tasks, window, cx);
                 main.only = only;
             }))
@@ -89,7 +90,7 @@ impl Main {
 
     pub(super) fn side(&self, c: &Colors, cx: &mut Context<Self>) -> Div {
         let book = &data(cx).read(cx).book;
-        let open = |id: Option<u64>| book.tasks.iter().filter(|task| task.done.is_none() && (id.is_none() || task.subject == id)).count();
+        let open = |id: Option<Id>| book.tasks.iter().filter(|task| task.done.is_none() && (id.is_none() || task.subject == id)).count();
         let all = open(None);
         let mut subjects: Vec<_> = book.subjects.iter().map(|subject| (subject.clone(), open(Some(subject.id)))).collect();
         subjects.sort_by_key(|(subject, _)| subject.name.to_lowercase());
@@ -137,7 +138,6 @@ impl Main {
             .pl(px(8.))
             .child(field)
             .children(places)
-            .child(head)
             .child(
                 div()
                     .id("subjects")
@@ -145,6 +145,8 @@ impl Main {
                     .min_h_0()
                     .pb(px(8.))
                     .overflow_y_scroll()
+                    .children(self.lists(c, cx))
+                    .child(head)
                     .children(subjects)
                     .when(few, |list| list.child(hint.child(t("They appear here as soon as you write down a task.")))),
             )

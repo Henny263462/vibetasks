@@ -145,8 +145,10 @@ impl Main {
             shade.p(px(12.)).flex().items_center().justify_center()
         };
         let editor = self.editor.as_ref().map(|editor| match editor {
-            Editor::Subject(edit) => self.draw_subject(edit, c, cx),
-            Editor::Lesson(edit) => self.draw_lesson(edit, c, cx),
+            Editor::Subject(edit) => self.draw_subject(edit, c, cx).into_any_element(),
+            Editor::Lesson(edit) => self.draw_lesson(edit, c, cx).into_any_element(),
+            Editor::Share(share) => share.clone().into_any_element(),
+            Editor::Enlist(enlist) => enlist.clone().into_any_element(),
         });
         out.extend(editor.map(|editor| deferred(shade("desk").child(editor)).with_priority(1).into_any_element()));
         if let Some(question) = &self.question {

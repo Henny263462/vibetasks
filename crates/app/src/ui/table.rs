@@ -45,7 +45,7 @@ impl Main {
         let moved = Moved(own, name.clone());
         Some(
             div()
-                .id(("lesson", id))
+                .id(("lesson", id.short()))
                 .absolute()
                 .left(px(3.))
                 .right(px(3.))

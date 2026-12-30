@@ -7,9 +7,9 @@ use gpui::{Context, Div, Entity, EventEmitter, Focusable, FontWeight, Subscripti
 use gpui_component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use std::rc::Rc;
 use std::time::Duration;
-use vibetasks_core::Date;
 use vibetasks_core::days::shift;
 use vibetasks_core::model::{Kind, Task};
+use vibetasks_core::{Date, Id};
 use vibetasks_lang::{t, tf};
 use vibetasks_store::book::Change;
 
@@ -48,7 +48,7 @@ impl Detail {
         self.title.focus_handle(cx).contains_focused(window, cx) || self.note.focus_handle(cx).contains_focused(window, cx)
     }
 
-    pub fn id(&self) -> u64 {
+    pub fn id(&self) -> Id {
         self.task.id
     }
 
@@ -58,10 +58,11 @@ impl Detail {
             return cx.emit(Close);
         };
         if self.storing.is_none() {
-            if task.title != self.task.title {
+            let (title, note) = (self.title.read(cx).value().trim().to_string(), self.note.read(cx).value().trim_end().to_string());
+            if !title.is_empty() && task.title != title {
                 self.title.update(cx, |title, cx| title.set_value(task.title.clone(), window, cx));
             }
-            if task.note != self.task.note {
+            if task.note != note {
                 self.note.update(cx, |note, cx| note.set_value(task.note.clone(), window, cx));
             }
             self.task = task;
@@ -88,7 +89,8 @@ impl Detail {
         }
         let (title, note) = (self.title.read(cx).value().trim().to_string(), self.note.read(cx).value().trim_end().to_string());
         let Some(now) = data(cx).read(cx).book.task(self.task.id).cloned() else { return };
-        let title = if title.is_empty() { now.title.clone() } else { title };
+        let title = if title.is_empty() || title == self.task.title { now.title.clone() } else { title };
+        let note = if note == self.task.note { now.note.clone() } else { note };
         if (&title, &note) != (&now.title, &now.note) {
             self.change(Task { title, note, ..now }, cx);
         }
@@ -141,11 +143,24 @@ impl Detail {
         let subjects = data(cx).read(cx).book.subjects.clone();
         let own = subjects.into_iter().map(|subject| (Some(subject.id), subject.name, hue(&subject.color, c)));
         let all = own.chain([(None, t("No subject").to_string(), c.low.into())]).map(|(id, name, color)| {
-            let key = id.map_or(0, |id| id as usize);
+            let key = id.map_or(0, Id::short);
             let label = pill(("subject", key), "", self.task.subject == id, c).child(dot(8., color)).child(name);
             label.on_click(cx.listener(move |detail, _, _, cx| detail.set(cx, |task| task.subject = id)))
         });
         block(t("Subject"), c).child(div().flex().flex_wrap().gap(px(5.)).children(all.collect::<Vec<_>>()))
+    }
+
+    fn lists(&self, c: &Colors, cx: &mut Context<Self>) -> Option<Div> {
+        let lists = &data(cx).read(cx).book.lists;
+        let lists: Vec<_> = lists.iter().filter(|list| list.may_edit() || self.task.list == Some(list.id)).cloned().collect();
+        let all = [(None, t("Only for me").to_string())].into_iter().chain(lists.into_iter().map(|list| (Some(list.id), list.name)));
+        let all: Vec<_> = all
+            .map(|(id, name)| {
+                let label = pill(("list", id.map_or(0, Id::short)), name, self.task.list == id, c);
+                label.on_click(cx.listener(move |detail, _, _, cx| detail.set(cx, |task| task.list = id)))
+            })
+            .collect();
+        (all.len() > 1).then(|| block(t("List"), c).child(div().flex().flex_wrap().gap(px(5.)).children(all)))
     }
 }
 
@@ -156,6 +171,8 @@ impl Render for Detail {
         let kinds = [(t("Homework"), Kind::Task), (t("Exam"), Kind::Exam)].map(|(name, kind)| {
             choice(name, self.task.kind == kind, &c).on_click(cx.listener(move |detail, _, _, cx| detail.set(cx, |task| task.kind = kind)))
         });
+        let list = self.task.list.and_then(|id| data(cx).read(cx).book.list(id)).filter(|list| !list.may_edit()).cloned();
+        let edits = list.is_none();
         let head = div()
             .h(px(50.))
             .pl(px(18.))
@@ -163,12 +180,15 @@ impl Render for Detail {
             .flex()
             .flex_none()
             .items_center()
-            .child(choices(&c).children(kinds))
+            .when(edits, |head| head.child(choices(&c).children(kinds)))
             .child(div().flex_1())
-            .child(small_icon("detail-trash", "trash", &c).tooltip(tip(t("Delete"), "")).on_click(cx.listener(move |detail, _, _, cx| {
-                detail.flush(cx);
-                data(cx).update(cx, |data, cx| data.tell(t("Deleted"), vec![Change::NoTask(id)], cx));
-            })))
+            .when(edits, |head| {
+                let trash = small_icon("detail-trash", "trash", &c).tooltip(tip(t("Delete"), ""));
+                head.child(trash.on_click(cx.listener(move |detail, _, _, cx| {
+                    detail.flush(cx);
+                    data(cx).update(cx, |data, cx| data.remove(id, cx));
+                })))
+            })
             .child(small_icon("detail-x", "x", &c).tooltip(tip(t("Close"), "Esc")).on_click(cx.listener(|_, _, _, cx| cx.emit(Close))));
         let title = div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD);
         let title = title.child(Input::new(&self.title).appearance(false).bordered(false).focus_bordered(false).text_size(px(17.)));
@@ -190,10 +210,15 @@ impl Render for Detail {
             .flex()
             .flex_col()
             .gap(px(17.))
-            .child(div().flex_none().ml(px(-10.)).mb(px(-6.)).child(title))
-            .child(note)
-            .child(self.day(&c, cx).flex_none())
-            .child(self.subjects(&c, cx).flex_none())
+            .map(|body| match list {
+                Some(list) => body.child(self.locked(&self.task, &list, &c, cx)),
+                None => body
+                    .child(div().flex_none().ml(px(-10.)).mb(px(-6.)).child(title))
+                    .child(note)
+                    .child(self.day(&c, cx).flex_none())
+                    .child(self.subjects(&c, cx).flex_none())
+                    .children(self.lists(&c, cx).map(Div::flex_none)),
+            })
             .child(div().flex().child(foot));
         div().w(px(340.)).h_full().flex_none().flex().flex_col().border_l_1().border_color(c.line).child(head).child(body)
     }

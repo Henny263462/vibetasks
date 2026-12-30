@@ -43,7 +43,20 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 - Takes over tasks and timetable from the old Hausi
 - Light, dark or like Windows, ten accent colours and six backgrounds
 
-It does not manage grades, and it does not sync with other devices.
+It does not manage grades.
+
+## Sync and shared lists
+
+So far only in the Dev channel.
+
+With a [VibeSync](https://github.com/Henny263462/vibesync) account your tasks, subjects and timetable are the same on all your computers. You find it under Settings, Sync. Without an account everything stays on your computer and works the same.
+
+- The server address can be changed, so you can run your own server
+- Everything is encrypted on your computer. The server cannot read it
+- You can go on working without internet. If two devices change different parts of the same task, both changes stay
+- A shared list, for example the homework of a class, belongs to several people. Invite them by e-mail address or with a link, and choose who can edit and who can only read
+- Everybody ticks off the tasks of a shared list for themselves
+- Nothing on your computer is deleted because a list is no longer shared or the server is gone
 
 ## Keys
 
@@ -62,7 +75,7 @@ It does not manage grades, and it does not sync with other devices.
 
 ## Your data
 
-Everything is stored in `%LOCALAPPDATA%\VibeTasks\tasks.redb`, only on your computer. The database is [redb](https://www.redb.org), which is written in Rust too. The folder `backup` next to it holds a readable copy of the last seven days on which you used VibeTasks.
+Everything is stored in `%LOCALAPPDATA%\VibeTasks\tasks.redb`. It only leaves your computer if you sign in under Sync, and then encrypted. The database is [redb](https://www.redb.org), which is written in Rust too. The folder `backup` next to it holds a readable copy of the last seven days on which you used VibeTasks, and one more from before the update that brought sync.
 
 Closing the window keeps VibeTasks next to the clock, so that the shortcut works. You can turn that off in the settings.
 
@@ -80,6 +93,7 @@ python tools/check.py
 | --- | --- |
 | `core` | Tasks, subjects, timetable, dates and the reading of typed text |
 | `store` | Database, backups and the import from Hausi |
+| `sync` | Compares the database with VibeSync |
 | `win` | Reminders, tray icon, shortcut and autostart |
 | `update` | Updates from GitHub |
 | `lang` | English and German |

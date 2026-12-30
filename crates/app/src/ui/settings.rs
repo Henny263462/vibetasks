@@ -1,26 +1,37 @@
+use super::account::Account;
 use super::bar::control;
 use super::hours::Times;
 use super::widgets::{heading, icon};
 use super::window::Main;
 use crate::data::data;
+use crate::link::link;
 use crate::renew::{VERSION, renew};
 use crate::shelf::shelf;
 use crate::theme::{Colors, FONT, colors};
-use gpui::{Context, Div, FocusHandle, FontWeight, SharedString, Subscription, WeakEntity, Window, WindowControlArea, div, prelude::*, px};
+use gpui::{Context, Div, Entity, FocusHandle, FontWeight, SharedString, Subscription, WeakEntity, Window, WindowControlArea, div, prelude::*, px};
 use std::cell::RefCell;
 use vibetasks_lang::t;
 
-const PARTS: &[(&str, &str)] =
-    &[("gear", "General"), ("table", "Timetable"), ("bell", "Reminders"), ("folder", "Your data"), ("sync", "Updates"), ("info", "About VibeTasks")];
+const PARTS: &[(&str, &str)] = &[
+    ("gear", "General"),
+    ("table", "Timetable"),
+    ("bell", "Reminders"),
+    ("cloud", "Sync"),
+    ("folder", "Your data"),
+    ("sync", "Updates"),
+    ("info", "About VibeTasks"),
+];
 pub const TIMES: usize = 1;
+pub const SYNC: usize = 3;
 
 pub struct Settings {
     pub(super) part: usize,
     pub(super) focus: FocusHandle,
     pub(super) main: WeakEntity<Main>,
     pub(super) times: Option<Times>,
+    pub(super) account: Option<Entity<Account>>,
     pub(super) note: RefCell<Option<(String, bool)>>,
-    _watch: [Subscription; 3],
+    _watch: [Subscription; 4],
 }
 
 impl Settings {
@@ -29,8 +40,9 @@ impl Settings {
             cx.observe(&shelf(cx), |_, _, cx| cx.notify()),
             cx.observe(&renew(cx), |_, _, cx| cx.notify()),
             cx.observe(&data(cx), |_, _, cx| cx.notify()),
+            cx.observe(&link(cx), |_, _, cx| cx.notify()),
         ];
-        Self { part, main, focus: cx.focus_handle(), times: None, note: RefCell::default(), _watch: watch }
+        Self { part, main, focus: cx.focus_handle(), times: None, account: None, note: RefCell::default(), _watch: watch }
     }
 
     pub(super) fn line(&self, title: impl Into<SharedString>, note: impl Into<SharedString>, c: &Colors, control: impl IntoElement) -> Div {
@@ -69,14 +81,15 @@ impl Settings {
             0 => self.general(c, cx),
             TIMES => self.lessons(c, cx),
             2 => self.reminders(c, cx),
-            3 => self.depot(c, cx),
-            4 => self.updates(c, cx),
+            SYNC => self.sync(c, cx),
+            4 => self.depot(c, cx),
+            5 => self.updates(c, cx),
             _ => self.text(
                 &[
                     &format!("VibeTasks {VERSION}"),
                     t("Free software under the AGPL 3.0, written entirely in Rust."),
-                    t("Your tasks and your timetable are stored in a database on this computer. There is no account and no server."),
-                    t("It asks GitHub for new versions. You can turn that off under Updates. Nothing else leaves your computer."),
+                    t("Your tasks and your timetable are stored in a database on this computer. An account is not needed."),
+                    t("It asks GitHub for new versions. You can turn that off under Updates. Your tasks only leave this computer if you sign in under Sync, and then encrypted."),
                     t("Font: Inter (SIL Open Font License). Icons: Lucide (ISC)."),
                 ],
                 c,
@@ -90,6 +103,9 @@ impl Render for Settings {
         let c = colors(cx);
         if self.part == TIMES {
             self.times_ready(window, cx);
+        }
+        if self.part == SYNC {
+            self.account_ready(window, cx);
         }
         let hover = c.hover;
         let parts: Vec<_> = PARTS

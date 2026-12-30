@@ -4,11 +4,11 @@ use crate::days::{exact, today};
 use crate::theme::{Colors, colors, hue};
 use gpui::{Context, Entity, EventEmitter, FocusHandle, Focusable, Hsla, KeyDownEvent, Subscription, Window, prelude::*};
 use gpui_component::input::{InputEvent, InputState, TextareaState};
-use vibetasks_core::Date;
 use vibetasks_core::days::shift;
 use vibetasks_core::model::Kind;
 use vibetasks_core::quick::{Found, Pick, Wish};
 use vibetasks_core::words::When;
+use vibetasks_core::{Date, Id};
 use vibetasks_lang::{t, tf};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -18,11 +18,12 @@ pub(super) enum Stop {
     Due,
     Day,
     Kind,
+    List,
     Note,
     Save,
 }
 
-const ROWS: [Stop; 5] = [Stop::Subject, Stop::Due, Stop::Day, Stop::Kind, Stop::Save];
+const ROWS: [Stop; 6] = [Stop::Subject, Stop::Due, Stop::Day, Stop::Kind, Stop::List, Stop::Save];
 pub(super) const KINDS: [(&str, Kind); 2] = [("Homework", Kind::Task), ("Exam", Kind::Exam)];
 
 pub struct Form {
@@ -30,7 +31,8 @@ pub struct Form {
     pub(super) note: Entity<TextareaState>,
     wish: Wish,
     other: bool,
-    rows: [FocusHandle; 5],
+    pub(super) list: Option<Id>,
+    rows: [FocusHandle; 6],
     _watch: [Subscription; 3],
 }
 
@@ -54,7 +56,15 @@ impl Form {
             }),
             cx.observe(&data(cx), |_, _, cx| cx.notify()),
         ];
-        Self { title, note, wish: Wish::default(), other: false, rows: std::array::from_fn(|_| cx.focus_handle().tab_stop(true)), _watch: watch }
+        Self {
+            title,
+            note,
+            wish: Wish::default(),
+            other: false,
+            list: None,
+            rows: std::array::from_fn(|_| cx.focus_handle().tab_stop(true)),
+            _watch: watch,
+        }
     }
 
     pub(super) fn handle(&self, stop: Stop, cx: &Context<Self>) -> FocusHandle {
@@ -134,6 +144,11 @@ impl Form {
         cx.notify();
     }
 
+    pub(super) fn lists(&self, cx: &Context<Self>) -> Vec<(Option<Id>, String)> {
+        let lists = data(cx).read(cx).book.lists.iter().filter(|list| !list.gone && list.may_edit());
+        [(None, t("Only for me").to_string())].into_iter().chain(lists.map(|list| (Some(list.id), list.name.clone()))).collect()
+    }
+
     fn turn(&mut self, stop: Stop, by: isize, cx: &mut Context<Self>) {
         let found = self.found(cx);
         let next = |at: usize, count: usize| (at as isize + by).rem_euclid(count as isize) as usize;
@@ -149,6 +164,12 @@ impl Form {
             }
             Stop::Day => self.set_day(shift(found.due.unwrap_or(today()), by as i32), cx),
             Stop::Kind => self.set_kind(if found.kind == Kind::Task { Kind::Exam } else { Kind::Task }, cx),
+            Stop::List => {
+                let lists = self.lists(cx);
+                let at = lists.iter().position(|(id, _)| *id == self.list).unwrap_or(0);
+                self.list = lists[next(at, lists.len())].0;
+                cx.notify();
+            }
             Stop::Note | Stop::Save => {}
         }
     }
@@ -182,8 +203,8 @@ impl Form {
         if self.title.read(cx).value().trim().is_empty() {
             return self.go(Stop::Title, window, cx);
         }
-        let (found, note) = (self.found(cx), self.note.read(cx).value().trim_end().to_string());
-        if data(cx).update(cx, |data, cx| data.add(found, note, cx)) {
+        let (found, note, list) = (self.found(cx), self.note.read(cx).value().trim_end().to_string(), self.list);
+        if data(cx).update(cx, |data, cx| data.add(found, note, list, cx)) {
             cx.emit(Added);
         }
     }

@@ -1,5 +1,5 @@
 use super::widgets::{empty, heading, icon, pill, small_icon, tip, title};
-use super::window::Main;
+use super::window::{Main, Only};
 use crate::data::data;
 use crate::days::today;
 use crate::theme::Colors;
@@ -16,7 +16,14 @@ impl Main {
         let mut tasks: Vec<Task> = book
             .tasks
             .iter()
-            .filter(|task| task.done.is_some() == done && (self.only.is_none() || task.subject == self.only))
+            .filter(|task| {
+                task.done.is_some() == done
+                    && !task.hidden
+                    && self.only.is_none_or(|only| match only {
+                        Only::Subject(id) => task.subject == Some(id),
+                        Only::List(id) => task.list == Some(id),
+                    })
+            })
             .filter(|task| (!self.exams || task.kind == Kind::Exam) && task.fits(&seek, name(task)))
             .cloned()
             .collect();
@@ -75,8 +82,12 @@ impl Main {
         let seeks = !self.search.read(cx).value().trim().is_empty();
         let past = if seeks { self.seen(true, cx) } else { Vec::new() };
         let today = today();
-        let subject = self.only.and_then(|id| data(cx).read(cx).book.subject(id).cloned());
-        let name = subject.as_ref().map_or_else(|| t("Tasks").to_string(), |subject| subject.name.clone());
+        let book = &data(cx).read(cx).book;
+        let list = if let Some(Only::List(id)) = self.only { book.list(id).cloned() } else { None };
+        let subject = if let Some(Only::Subject(id)) = self.only { book.subject(id) } else { None };
+        let only = subject.map(|subject| subject.name.clone()).or_else(|| list.as_ref().map(|list| list.name.clone()));
+        let name = only.clone().unwrap_or_else(|| t("Tasks").to_string());
+        let shares = list.as_ref().filter(|list| !list.gone).map(|list| list.id);
         let due = tasks.iter().filter(|task| task.due.is_some_and(|due| due <= today)).count();
         let count = match (tasks.len(), due) {
             (0, _) => String::new(),
@@ -98,12 +109,17 @@ impl Main {
             .child(title(name))
             .child(div().flex_1().pt(px(4.)).text_size(px(13.)).text_color(c.low).child(count))
             .child(exams)
-            .children(subject.map(|subject| {
-                small_icon("only-x", "x", c).tooltip(tip(tf("Show more than {}", &[&subject.name]), "")).on_click(cx.listener(|main, _, _, cx| {
+            .children(shares.map(|id| {
+                let button = small_icon("share", "users", c).tooltip(tip(t("Members and links"), ""));
+                button.on_click(cx.listener(move |main, _, window, cx| main.share(id, window, cx)))
+            }))
+            .children(only.map(|only| {
+                small_icon("only-x", "x", c).tooltip(tip(tf("Show more than {}", &[&only]), "")).on_click(cx.listener(|main, _, _, cx| {
                     main.only = None;
                     cx.notify();
                 }))
             }));
+        let note = list.and_then(|list| self.list_note(&list, c, cx));
         let groups: Vec<_> = RANGES
             .into_iter()
             .filter_map(|range| {
@@ -123,6 +139,11 @@ impl Main {
             .children(groups)
             .when(!past.is_empty(), |list| list.child(div().px(px(12.)).pt(px(16.)).pb(px(4.)).child(heading(t("Done"), c))).children(past))
             .when(quiet, |list| list.child(self.nothing(c, cx)));
-        div().size_full().flex().flex_col().child(head).child(div().px(px(28.)).flex_none().child(self.quick.clone())).child(list)
+        let field = div().px(px(28.)).flex_none();
+        let field = match note {
+            Some(note) => field.child(note),
+            None => field.child(self.quick.clone()),
+        };
+        div().size_full().flex().flex_col().child(head).child(field).child(list)
     }
 }

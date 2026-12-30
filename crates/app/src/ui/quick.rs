@@ -1,18 +1,19 @@
 use super::widgets::{chip, icon, main_button};
+use super::window::Only;
 use crate::data::data;
 use crate::days::{exact, told};
 use crate::theme::{Colors, colors, hue};
 use gpui::{Context, Div, Entity, EventEmitter, Subscription, Window, div, prelude::*, px};
 use gpui_component::input::{Input, InputEvent, InputState};
-use vibetasks_core::Date;
 use vibetasks_core::model::Kind;
 use vibetasks_core::quick::{Found, Pick, Wish};
+use vibetasks_core::{Date, Id};
 use vibetasks_lang::{t, tf};
 
 pub struct Quick {
     pub input: Entity<InputState>,
     day: Option<Date>,
-    subject: Option<u64>,
+    only: Option<Only>,
     _watch: [Subscription; 2],
 }
 
@@ -30,14 +31,18 @@ impl Quick {
             }),
             cx.observe(&data(cx), |_, _, cx| cx.notify()),
         ];
-        Self { input, day: None, subject: None, _watch: watch }
+        Self { input, day: None, only: None, _watch: watch }
     }
 
-    pub fn aim(&mut self, day: Option<Date>, subject: Option<u64>, cx: &mut Context<Self>) {
-        if (self.day, self.subject) != (day, subject) {
-            (self.day, self.subject) = (day, subject);
+    pub fn aim(&mut self, day: Option<Date>, only: Option<Only>, cx: &mut Context<Self>) {
+        if (self.day, self.only) != (day, only) {
+            (self.day, self.only) = (day, only);
             cx.notify();
         }
+    }
+
+    fn list(&self) -> Option<Id> {
+        if let Some(Only::List(id)) = self.only { Some(id) } else { None }
     }
 
     fn found(&self, cx: &Context<Self>) -> Option<Found> {
@@ -47,7 +52,7 @@ impl Quick {
         }
         let data = data(cx).read(cx);
         let mut found = data.read(&text, Wish::default());
-        if let (None, Some(id)) = (found.subject, self.subject) {
+        if let (None, Some(Only::Subject(id))) = (found.subject, self.only) {
             found.subject = Some(Pick::Own(id));
             if found.due.is_none() && found.kind == Kind::Task {
                 found.due = data.next(Some(id));
@@ -62,7 +67,8 @@ impl Quick {
 
     fn add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(found) = self.found(cx) else { return };
-        if !data(cx).update(cx, |data, cx| data.add(found, String::new(), cx)) {
+        let list = self.list();
+        if !data(cx).update(cx, |data, cx| data.add(found, String::new(), list, cx)) {
             return;
         }
         self.input.update(cx, |input, cx| input.set_value("", window, cx));
@@ -76,6 +82,7 @@ impl Quick {
             Pick::Own(id) => book.subject(id).map_or((String::new(), String::new()), |subject| (subject.name.clone(), subject.color.clone())),
             Pick::New(known) => (tf("{} (new)", &[&t(known.name)]), known.color.into()),
         });
+        let list = self.list().and_then(|id| book.list(id));
         let due = found.due.map(|due| match found.guessed {
             true => tf("{}, next lesson", &[&exact(due)]),
             false => told(due),
@@ -93,6 +100,7 @@ impl Quick {
             .text_size(px(12.5))
             .children(subject.map(|(name, color)| chip(name, hue(&color, c), c)))
             .when(found.kind == Kind::Exam, |line| line.child(chip(t("Exam"), c.danger.into(), c)))
+            .children(list.map(|list| line("users", list.name.clone())))
             .child(line("calendar", due.unwrap_or_else(|| t("No date").into())))
             .child(div().min_w_0().truncate().text_color(c.low).child(found.title.clone()))
     }

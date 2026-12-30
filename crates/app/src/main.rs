@@ -6,6 +6,8 @@ mod data;
 mod days;
 #[cfg(feature = "drive")]
 mod drive;
+mod entry;
+mod link;
 mod renew;
 mod saved;
 mod shelf;
@@ -13,6 +15,7 @@ mod stage;
 mod theme;
 mod tones;
 mod ui;
+mod why;
 
 use gpui::{App, AppContext, Bounds, QuitMode, TitlebarOptions, Window, WindowBounds, WindowOptions, point, px, size};
 use gpui_component::Root;
@@ -56,6 +59,7 @@ fn main() {
         shelf::Shelf::install(cx);
         renew::Renew::install(cx);
         data::Data::install(cx);
+        link::Link::install(cx);
         stage::Stage::install(cx);
         bells::Bells::install(cx);
         cx.on_window_closed(|cx, _| {

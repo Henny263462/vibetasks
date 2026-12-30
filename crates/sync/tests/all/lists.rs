@@ -80,3 +80,18 @@ async fn a_list_stays_after_the_owner_removed_it() {
     settle(&mut [&mut anna, &mut ben], |all| is_live(all[1])).await;
     assert_eq!((anna.titles(), ben.titles()), (vec!["Plakat"], vec!["Plakat allein"]));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn joining_again_after_leaving_deletes_nothing() {
+    let host = Host::start().await;
+    let (mut anna, mut ben, list) = shared(&host, Role::Editor).await;
+    let task = anna.task("Plakat", None, Some(list));
+    settle(&mut [&mut anna, &mut ben], |all| all[1].book.task(task).is_some()).await;
+    ben.sync.leave_space(&list.to_string()).await.unwrap();
+    let gone = ben.book.drop_list(list);
+    ben.make(gone);
+    settle(&mut [&mut anna, &mut ben], |all| all[1].book.list(list).is_none() && all[1].titles().is_empty()).await;
+    let link = anna.sync.share_link(&list.to_string(), Role::Editor, 1, 7).await.unwrap();
+    ben.sync.join(&link).await.unwrap();
+    settle(&mut [&mut anna, &mut ben], |all| all.iter().all(|one| one.titles() == ["Plakat"])).await;
+}

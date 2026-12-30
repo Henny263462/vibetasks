@@ -4,13 +4,14 @@ use crate::data::data;
 use crate::theme::{Colors, hue};
 use gpui::{Context, Div, Entity, FontWeight, Stateful, Subscription, Window, div, prelude::*, px};
 use gpui_component::input::{InputEvent, InputState};
+use vibetasks_core::Id;
 use vibetasks_core::model::Subject;
 use vibetasks_core::subjects::{COLORS, SUBJECTS, color, of};
 use vibetasks_lang::t;
 use vibetasks_store::book::Change;
 
 pub struct SubjectEdit {
-    id: Option<u64>,
+    id: Option<Id>,
     name: Entity<InputState>,
     color: String,
     painted: bool,
@@ -27,7 +28,7 @@ pub(super) fn head(text: &'static str, c: &Colors, cx: &mut Context<Main>) -> Di
 }
 
 impl Main {
-    pub(super) fn edit_subject(&mut self, id: Option<u64>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn edit_subject(&mut self, id: Option<Id>, window: &mut Window, cx: &mut Context<Self>) {
         let book = &data(cx).read(cx).book;
         let old = id.and_then(|id| book.subject(id)).cloned();
         let painted = old.is_some();
@@ -66,8 +67,8 @@ impl Main {
         }
         self.shut_editor(window, cx);
         data(cx).update(cx, |data, cx| {
-            let id = id.unwrap_or_else(|| data.fresh());
-            data.make(vec![Change::Subject(Subject { id, name, color })], cx);
+            let id = id.unwrap_or_else(Id::fresh);
+            data.make(vec![Change::Subject(Subject { id, name, color, guest: false })], cx);
         });
     }
 
@@ -107,7 +108,7 @@ impl Main {
         });
         let ideas = div().pt(px(9.)).flex().flex_wrap().gap(px(5.)).children(ideas.collect::<Vec<_>>());
         let new = edit.id.is_none();
-        let gone = edit.id.map(|id| {
+        let gone = edit.id.filter(|id| own.iter().any(|subject| subject.id == *id && !subject.guest)).map(|id| {
             link("subject-gone", t("Delete"), c).text_color(c.danger).on_click(cx.listener(move |main, _, window, cx| {
                 main.shut_editor(window, cx);
                 main.ask_subject(id, cx);

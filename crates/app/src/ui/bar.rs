@@ -1,5 +1,7 @@
+use super::settings::SYNC;
 use super::widgets::{icon, logo, small_icon, tip};
 use super::window::Main;
+use crate::link::{Sign, link};
 use crate::saved::Look;
 use crate::shelf::shelf;
 use crate::theme::{self, Colors, colors};
@@ -47,6 +49,7 @@ impl Main {
             )
             .child(drag().flex_1().min_w(px(40.)).pl(px(8.)).text_size(px(13.)).font_weight(FontWeight::MEDIUM).child("VibeTasks"))
             .children(self.update_chip(&c, cx))
+            .children(self.cloud(&c, cx))
             .child(small_icon("look", if c.dark { "moon" } else { "sun" }, &c).tooltip(tip(t("Switch between light and dark"), "")).on_click(
                 cx.listener(|_, _, window, cx| {
                     let look = if colors(cx).dark { Look::Light } else { Look::Dark };
@@ -63,6 +66,19 @@ impl Main {
             .child(control("min", WindowControlArea::Min, &c))
             .child(control(if window.is_maximized() { "restore" } else { "max" }, WindowControlArea::Max, &c))
             .child(control("x", WindowControlArea::Close, &c))
+    }
+
+    fn cloud(&self, c: &Colors, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+        let (sign, text) = link(cx).read(cx).sign(cx)?;
+        let name = match sign {
+            Sign::Fine => "cloud-check",
+            Sign::Busy => "cloud",
+            Sign::Offline => "cloud-off",
+            Sign::Bad => "cloud-alert",
+        };
+        let mark = div().absolute().top(px(3.)).right(px(3.)).size(px(7.)).rounded_full().bg(c.danger);
+        let button = small_icon("cloud", name, c).relative().tooltip(tip(text, "")).when(sign == Sign::Bad, |button| button.child(mark));
+        Some(button.on_click(cx.listener(|main, _, window, cx| main.settings(SYNC, window, cx))))
     }
 
     pub(super) fn grip(&self, cx: &mut Context<Self>) -> Stateful<Div> {

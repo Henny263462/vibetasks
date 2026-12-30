@@ -7,6 +7,7 @@ use crate::days::SHORT;
 use crate::theme::{Colors, hue};
 use gpui::{Context, Div, Entity, Stateful, Subscription, Window, div, prelude::*, px};
 use gpui_component::input::{InputEvent, InputState};
+use vibetasks_core::Id;
 use vibetasks_core::hours::clock;
 use vibetasks_core::model::{Lesson, Week};
 use vibetasks_core::subjects::{SUBJECTS, of};
@@ -24,7 +25,7 @@ pub struct LessonEdit {
 }
 
 impl Main {
-    pub(super) fn edit_lesson(&mut self, id: Option<u64>, day: u8, hour: u8, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn edit_lesson(&mut self, id: Option<Id>, day: u8, hour: u8, window: &mut Window, cx: &mut Context<Self>) {
         let book = &data(cx).read(cx).book;
         let old = id.and_then(|id| book.lessons.iter().find(|lesson| lesson.id == id)).cloned();
         let lesson = old.unwrap_or(Lesson { day, hour, long: 1, ..Lesson::default() });
@@ -59,7 +60,7 @@ impl Main {
         data(cx).update(cx, |data, cx| {
             let mut changes = Vec::new();
             let subject = data.named(&name, &mut changes);
-            let id = if lesson.id == 0 { data.fresh() } else { lesson.id };
+            let id = if lesson.id.is_none() { Id::fresh() } else { lesson.id };
             changes.push(Change::Lesson(Lesson { id, subject, ..lesson }));
             data.make(changes, cx);
         });
@@ -111,7 +112,7 @@ impl Main {
             .map(|week| self.shape(week_name(week).into(), lesson.week == week, c, cx, move |lesson| lesson.week = week));
         let span = frame.span(lesson).map(|span| format!("{} – {}", clock(span.start), clock(span.end))).unwrap_or_default();
         let id = lesson.id;
-        let gone = (id != 0).then(|| {
+        let gone = (!id.is_none()).then(|| {
             link("lesson-gone", t("Delete"), c).text_color(c.danger).on_click(cx.listener(move |main, _, window, cx| {
                 main.shut_editor(window, cx);
                 data(cx).update(cx, |data, cx| data.tell(t("Deleted"), vec![Change::NoLesson(id)], cx));
@@ -159,7 +160,7 @@ impl Main {
             .max_h_full()
             .overflow_y_scroll()
             .p(px(24.))
-            .child(head(if id == 0 { t("New lesson") } else { t("Edit lesson") }, c, cx))
+            .child(head(if id.is_none() { t("New lesson") } else { t("Edit lesson") }, c, cx))
             .child(form)
     }
 }
