@@ -1,3 +1,4 @@
+use crate::id::Id;
 use jiff::civil::{Date, DateTime};
 use serde::{Deserialize, Serialize};
 
@@ -12,22 +13,53 @@ pub enum Kind {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Task {
-    pub id: u64,
+    pub id: Id,
     pub title: String,
     pub note: String,
-    pub subject: Option<u64>,
+    pub subject: Option<Id>,
     pub kind: Kind,
     pub due: Option<Date>,
     pub made: Option<DateTime>,
     pub done: Option<DateTime>,
+    pub list: Option<Id>,
+    pub label: String,
+    pub paint: String,
+    pub hidden: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Subject {
-    pub id: u64,
+    pub id: Id,
     pub name: String,
     pub color: String,
+    #[serde(skip)]
+    pub guest: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Role {
+    #[default]
+    Viewer,
+    Editor,
+    Owner,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct List {
+    pub id: Id,
+    pub name: String,
+    pub owner: String,
+    pub role: Role,
+    pub gone: bool,
+}
+
+impl List {
+    pub fn may_edit(&self) -> bool {
+        self.gone || self.role >= Role::Editor
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,8 +74,8 @@ pub enum Week {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Lesson {
-    pub id: u64,
-    pub subject: u64,
+    pub id: Id,
+    pub subject: Id,
     pub day: u8,
     pub hour: u8,
     pub long: u8,

@@ -9,14 +9,14 @@ fn seen(text: &str) -> Seen {
 }
 
 fn wished(text: &str, wish: Wish) -> Seen {
-    let subject = |id, name: &str| Subject { id, name: name.into(), ..Subject::default() };
+    let subject = |id, name: &str| Subject { id: Id(id), name: name.into(), ..Subject::default() };
     let subjects = [subject(1, "Mathe"), subject(2, "Bildende Kunst"), subject(3, "Informatik")];
-    let lesson = |subject, day| Lesson { subject, day, week: Week::Every, long: 1, ..Lesson::default() };
+    let lesson = |subject, day| Lesson { subject: Id(subject), day, week: Week::Every, long: 1, ..Lesson::default() };
     let lessons = [lesson(1, 0), lesson(1, 3)];
     let around = Around { subjects: &subjects, lessons: &lessons, frame: &Frame::default(), today: date(2026, 12, 30) };
     let found = read(text, wish, &around);
     let subject = found.subject.map(|pick| match pick {
-        Pick::Own(id) => subjects[id as usize - 1].name.clone(),
+        Pick::Own(id) => subjects[id.0 as usize - 1].name.clone(),
         Pick::New(known) => format!("+{}", known.name),
     });
     (found.title, subject, found.kind, found.due, found.guessed)
@@ -75,7 +75,7 @@ fn leaves_ordinary_words_alone() {
 
 #[test]
 fn a_choice_beats_the_text() {
-    let math = Wish { subject: Some(Some(Pick::Own(1))), ..Wish::default() };
+    let math = Wish { subject: Some(Some(Pick::Own(Id(1)))), ..Wish::default() };
     assert_eq!(wished("S. 42", math), ("S. 42".into(), Some("Mathe".into()), Kind::Task, Some(date(2026, 12, 31)), true));
     assert_eq!(wished("Informatik S. 42 am 14.1.", math).1.as_deref(), Some("Mathe"));
     let (title, subject, _, due, _) = wished("Mathe S. 42", Wish { subject: Some(None), ..Wish::default() });

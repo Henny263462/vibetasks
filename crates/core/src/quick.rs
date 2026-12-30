@@ -1,4 +1,5 @@
 use crate::days::{monday, shift};
+use crate::id::Id;
 use crate::model::{Kind, Lesson, Subject};
 use crate::plan::Frame;
 use crate::subjects::{Known, SUBJECTS, of};
@@ -12,7 +13,7 @@ const JOINS: &[&str] = &["in", "für", "for"];
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Pick {
-    Own(u64),
+    Own(Id),
     New(&'static Known),
 }
 

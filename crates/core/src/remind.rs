@@ -1,4 +1,5 @@
 use crate::days::shift;
+use crate::id::Id;
 use crate::model::{Kind, Task};
 use jiff::civil::{Date, DateTime};
 use std::collections::BTreeMap;
@@ -16,11 +17,11 @@ pub struct Wish {
 pub struct Ring {
     pub at: DateTime,
     pub away: i32,
-    pub tasks: Vec<u64>,
+    pub tasks: Vec<Id>,
 }
 
 pub fn rings(tasks: &[Task], wish: Wish, now: DateTime) -> Vec<Ring> {
-    let mut days: BTreeMap<Date, (Vec<u64>, Vec<u64>)> = BTreeMap::new();
+    let mut days: BTreeMap<Date, (Vec<Id>, Vec<Id>)> = BTreeMap::new();
     for task in tasks.iter().filter(|task| task.done.is_none()) {
         let Some(due) = task.due else { continue };
         let (all, exams) = days.entry(due).or_default();
@@ -54,7 +55,7 @@ mod tests {
 
     #[test]
     fn rings_before_a_task_and_long_before_an_exam() {
-        let task = |id, kind, day| Task { id, kind, due: Some(date(2027, 1, day)), ..Task::default() };
+        let task = |id, kind, day| Task { id: Id(id), kind, due: Some(date(2027, 1, day)), ..Task::default() };
         let tasks = [
             task(1, Kind::Task, 8),
             task(2, Kind::Exam, 8),

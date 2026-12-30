@@ -43,7 +43,7 @@ impl Range {
 }
 
 pub fn sort(tasks: &mut [Task]) {
-    tasks.sort_by_key(|task| (task.due.is_none(), task.due, task.kind != crate::model::Kind::Exam, task.id));
+    tasks.sort_by_key(|task| (task.due.is_none(), task.due, task.kind != crate::model::Kind::Exam, task.made, task.id));
 }
 
 #[cfg(test)]

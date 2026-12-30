@@ -23,6 +23,14 @@ pub fn save(path: &Path, book: &Book) -> Result<()> {
     write(path, &serde_json::to_vec_pretty(book)?)
 }
 
+pub fn before(folder: &Path, what: &str, book: &Book, today: Date) -> Result<()> {
+    let name = |count| folder.join("backup").join(format!("{what}-{today}-{count}.json"));
+    match (1..).map(name).find(|path| !path.exists()) {
+        Some(path) => save(&path, book),
+        None => Ok(()),
+    }
+}
+
 pub fn load(path: &Path) -> Result<Book> {
     let data = std::fs::read(path)?;
     let value: serde_json::Value = serde_json::from_slice(&data).context(t("This is not a backup of VibeTasks."))?;
@@ -58,12 +66,13 @@ pub fn daily(folder: &Path, book: &Book, today: Date) -> Result<()> {
 mod tests {
     use super::*;
     use jiff::civil::date;
+    use vibetasks_core::Id;
     use vibetasks_core::model::Task;
 
     #[test]
     fn keeps_the_last_seven_days() {
         let folder = tempfile::tempdir().unwrap();
-        let book = Book { tasks: vec![Task { id: 1, title: "a".into(), ..Task::default() }], ..Book::default() };
+        let book = Book { tasks: vec![Task { id: Id(1), title: "a".into(), ..Task::default() }], ..Book::default() };
         daily(folder.path(), &Book::default(), date(2026, 1, 1)).unwrap();
         for day in 1..=10 {
             daily(folder.path(), &book, date(2026, 1, day)).unwrap();

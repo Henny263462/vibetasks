@@ -5,6 +5,7 @@ use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
+use vibetasks_core::Id;
 use vibetasks_core::hours::Hour;
 use vibetasks_core::model::{Kind, Lesson, Subject, Task, Week};
 use vibetasks_core::plan::Frame;
@@ -77,7 +78,7 @@ fn moment(text: &Option<String>) -> Option<DateTime> {
     here.or_else(|| text.parse().ok())
 }
 
-fn subject(book: &mut Book, name: &str) -> Option<u64> {
+fn subject(book: &mut Book, name: &str) -> Option<Id> {
     let name = name.trim();
     if name.is_empty() {
         return None;
@@ -85,8 +86,8 @@ fn subject(book: &mut Book, name: &str) -> Option<u64> {
     if let Some(known) = book.subjects.iter().find(|known| known.name.eq_ignore_ascii_case(name)) {
         return Some(known.id);
     }
-    let id = book.subjects.len() as u64 + 1;
-    book.subjects.push(Subject { id, name: name.into(), color: subjects::color(name, book.subjects.len()).into() });
+    let id = Id(book.subjects.len() as u128 + 1);
+    book.subjects.push(Subject { id, name: name.into(), color: subjects::color(name, book.subjects.len()).into(), guest: false });
     Some(id)
 }
 
@@ -122,14 +123,14 @@ pub fn old(path: &Path) -> Result<Book> {
         let Some(subject) = subject(&mut book, &row.subject) else { continue };
         let (hour, long) = place(&book.frame.hours, row);
         let (room, teacher) = (row.room.clone().unwrap_or_default(), row.teacher.clone().unwrap_or_default());
-        let id = book.lessons.len() as u64 + 1;
+        let id = Id(book.lessons.len() as u128 + 1);
         book.lessons.push(Lesson { id, subject, day: row.weekday, hour, long, room, teacher, week: Week::Every });
     }
     for entry in cache.tasks.into_iter().chain(cache.events) {
         let exam = entry.kind.as_deref().is_some_and(|kind| kind != "other");
         let done = entry.done.then(|| moment(&entry.done_at).or_else(|| moment(&entry.created_at))).flatten();
         let task = Task {
-            id: book.tasks.len() as u64 + 1,
+            id: Id(book.tasks.len() as u128 + 1),
             subject: subject(&mut book, entry.subject.as_deref().unwrap_or_default()),
             kind: if exam { Kind::Exam } else { Kind::Task },
             due: moment(&entry.due_at).or_else(|| moment(&entry.starts_at)).map(|time| time.date()),
@@ -137,6 +138,7 @@ pub fn old(path: &Path) -> Result<Book> {
             done: if entry.done { done.or(Some(DateTime::constant(2026, 1, 1, 0, 0, 0, 0))) } else { None },
             title: entry.title,
             note: entry.details.unwrap_or_default(),
+            ..Task::default()
         };
         book.tasks.push(task);
     }

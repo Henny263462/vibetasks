@@ -26,7 +26,7 @@ fn reads_the_old_hausi() {
     assert_eq!(book.lessons.iter().map(|lesson| (lesson.day, lesson.hour, lesson.long)).collect::<Vec<_>>(), [(0, 0, 2), (4, 2, 1)]);
     assert_eq!((book.frame.hours.len(), book.lessons[0].room.as_str()), (3, "A 204"));
     let [done, open, test] = &book.tasks[..] else { panic!("tasks") };
-    assert!(done.done.is_some() && done.subject == Some(1) && done.due == Some(date(2026, 10, 5)));
+    assert!(done.done.is_some() && done.subject == Some(Id(1)) && done.due == Some(date(2026, 10, 5)));
     assert!(open.done.is_none() && open.subject.is_none() && open.due.is_none());
     assert_eq!((test.kind, test.due), (Kind::Exam, Some(date(2026, 10, 9))));
 }
