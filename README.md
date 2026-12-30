@@ -75,7 +75,7 @@ With a [VibeSync](https://github.com/Henny263462/vibesync) account your tasks, s
 
 ## Your data
 
-Everything is stored in `%LOCALAPPDATA%\VibeTasks\tasks.redb`. It only leaves your computer if you sign in under Sync, and then encrypted. The database is [redb](https://www.redb.org), which is written in Rust too. The folder `backup` next to it holds a readable copy of the last seven days on which you used VibeTasks, and one more from before the update that brought sync.
+Everything is stored in `%LOCALAPPDATA%\VibeTasks\tasks.redb`. It only leaves your computer if you sign in under Sync, and then encrypted. The database is [redb](https://www.redb.org), which is written in Rust too. The folder `backup` next to it holds a readable copy of the last seven days on which you used VibeTasks, and one more from before the update that brought sync and before the first sync.
 
 Closing the window keeps VibeTasks next to the clock, so that the shortcut works. You can turn that off in the settings.
 
