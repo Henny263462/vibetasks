@@ -70,6 +70,19 @@ impl Frame {
         })
     }
 
+    pub fn now_first(&self, lessons: &[Lesson], now: DateTime) -> Vec<Id> {
+        let minute = now.hour() as u16 * 60 + now.minute() as u16;
+        let here = self.day(lessons, now.date());
+        let at = here.iter().rposition(|lesson| self.span(lesson).is_some_and(|span| span.start <= minute)).unwrap_or(0);
+        let mut all = Vec::new();
+        for lesson in here[at..].iter().chain(&here[..at]) {
+            if !all.contains(&lesson.subject) {
+                all.push(lesson.subject);
+            }
+        }
+        all
+    }
+
     pub fn running(&self, lessons: &[Lesson], now: DateTime) -> Option<Id> {
         let (lesson, date, span) = self.coming(lessons, now)?;
         let minute = now.hour() as u16 * 60 + now.minute() as u16;
@@ -105,6 +118,17 @@ mod tests {
         assert_eq!(frame.week(today), Week::Every);
         frame.turn(today, Week::B);
         assert_eq!([-14, -7, 0, 7, 14].map(|day| frame.week(shift(today, day))), [Week::B, Week::A, Week::B, Week::A, Week::B]);
+    }
+
+    #[test]
+    fn the_lesson_that_runs_or_just_ended_comes_first() {
+        let (frame, all) = (Frame::default(), lessons());
+        let first = |hour, minute| frame.now_first(&all, date(2026, 12, 30).at(hour, minute, 0, 0));
+        assert_eq!(first(7, 0), [Id(8), Id(7)]);
+        assert_eq!(first(8, 47), [Id(8), Id(7)]);
+        assert_eq!(first(9, 0), [Id(7), Id(8)]);
+        assert_eq!(first(20, 0), [Id(7), Id(8)]);
+        assert!(frame.now_first(&all, date(2027, 1, 2).at(9, 0, 0, 0)).is_empty());
     }
 
     #[test]

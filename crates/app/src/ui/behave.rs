@@ -38,9 +38,11 @@ impl Settings {
             true => t("Another program already uses this shortcut."),
             false => t("Opens a small field for a new task while you are in another app."),
         };
-        let kinds = [(t("Short"), false), (t("With options"), true)];
+        let kinds = [(t("Short"), false), (t("Step by step"), true)];
         let kinds = kinds.map(|(label, new)| self.pick(choice(label, saved.options == new, c), cx, move |saved| saved.options = new));
-        let form = t("Tab takes you through subject, date, type and notes. In the short field, Tab shows the options too.");
+        let form = t(
+            "Step by step asks for one thing after the other: Tab changes the choice, Enter goes on, Esc goes back. In the short field, Tab gets you there too.",
+        );
         let mut lines = vec![
             self.line(t("Shortcut Ctrl Alt H"), note, c, keys),
             self.line(t("Field for new tasks"), form, c, choices(c).children(kinds)),

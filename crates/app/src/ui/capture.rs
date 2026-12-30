@@ -1,4 +1,4 @@
-use super::form::{Form, Stop};
+use super::form::Form;
 use super::quick::{Added, Quick};
 use super::widgets::{heading, small_icon};
 use crate::shelf::shelf;
@@ -12,9 +12,9 @@ use gpui_component::Root;
 use gpui_component::input::IndentInline;
 use vibetasks_lang::t;
 
-const WIDE: Pixels = px(600.);
-const SHORT: Pixels = px(136.);
-const LONG: Pixels = px(500.);
+const WIDE: Pixels = px(480.);
+const HIGH: Pixels = px(136.);
+const ROOM: Pixels = px(400.);
 
 enum Field {
     Short(Entity<Quick>),
@@ -35,18 +35,17 @@ fn shut(window: &mut Window, cx: &mut App) {
 impl Capture {
     fn new(options: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         if options {
-            let (field, watch) = Self::long(String::new(), Stop::Title, window, cx);
-            return Self { field, high: LONG, _watch: watch };
+            let (field, watch) = Self::long(String::new(), window, cx);
+            return Self { field, high: HIGH, _watch: watch };
         }
         let quick = cx.new(|cx| Quick::new(window, cx));
         window.focus(&quick.read(cx).input.focus_handle(cx), cx);
         let watch = cx.subscribe_in(&quick, window, |_, _, _: &Added, window, cx| shut(window, cx));
-        Self { field: Field::Short(quick), high: SHORT, _watch: watch }
+        Self { field: Field::Short(quick), high: HIGH, _watch: watch }
     }
 
-    fn long(text: String, stop: Stop, window: &mut Window, cx: &mut Context<Self>) -> (Field, Subscription) {
+    fn long(text: String, window: &mut Window, cx: &mut Context<Self>) -> (Field, Subscription) {
         let form = cx.new(|cx| Form::new(text, window, cx));
-        form.update(cx, |form, cx| form.go(stop, window, cx));
         let watch = cx.subscribe_in(&form, window, |_, _, _: &Added, window, cx| shut(window, cx));
         (Field::Long(form), watch)
     }
@@ -54,7 +53,7 @@ impl Capture {
     fn unfold(&mut self, _: &IndentInline, window: &mut Window, cx: &mut Context<Self>) {
         let Field::Short(quick) = &self.field else { return };
         let text = quick.read(cx).input.read(cx).value().to_string();
-        (self.field, self._watch) = Self::long(text, Stop::Subject, window, cx);
+        (self.field, self._watch) = Self::long(text, window, cx);
         cx.stop_propagation();
         cx.notify();
     }
@@ -62,7 +61,7 @@ impl Capture {
     fn fit(&mut self, high: Pixels, window: &mut Window, cx: &App) {
         let room = window.display(cx).map_or(high, |display| display.visible_bounds().size.height - px(40.));
         let high = high.ceil().min(room);
-        if matches!(self.field, Field::Long(_)) && high != self.high {
+        if high != self.high {
             self.high = high;
             window.resize(size(WIDE, high));
         }
@@ -73,18 +72,22 @@ impl Render for Capture {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = colors(cx);
         let this = cx.weak_entity();
+        let name = match &self.field {
+            Field::Short(_) => t("New task"),
+            Field::Long(form) => form.read(cx).name(),
+        };
         let head = div()
-            .h(px(40.))
+            .h(px(36.))
             .pl(px(18.))
             .pr(px(8.))
             .flex()
             .items_center()
-            .child(div().flex_1().h_full().flex().items_center().window_control_area(WindowControlArea::Drag).child(heading("VibeTasks", &c)))
+            .child(div().flex_1().h_full().flex().items_center().window_control_area(WindowControlArea::Drag).child(heading(name, &c)))
             .child(small_icon("shut", "x", &c).on_click(|_, window, cx| shut(window, cx)));
         let body = div().px(px(16.)).pb(px(14.)).map(|body| match &self.field {
             Field::Short(quick) if quick.read(cx).input.read(cx).value().is_empty() => {
                 let hint = div().pt(px(8.)).pl(px(4.)).text_size(px(12.5)).text_color(c.low);
-                body.child(quick.clone()).child(hint.child(t("Tab for subject, date and notes")))
+                body.child(quick.clone()).child(hint.child(t("Tab picks subject and date")))
             }
             Field::Short(quick) => body.child(quick.clone()),
             Field::Long(form) => body.child(form.clone()),
@@ -118,16 +121,16 @@ impl Render for Capture {
     }
 }
 
-fn place(high: Pixels, cx: &App) -> Bounds<Pixels> {
+fn place(cx: &App) -> Bounds<Pixels> {
     let room = cx.primary_display().map(|display| display.visible_bounds()).unwrap_or_default();
-    let top = ((room.size.height - LONG) / 2.).max(px(20.));
-    Bounds::new(room.origin + point((room.size.width - WIDE) / 2., top), size(WIDE, high))
+    let top = ((room.size.height - ROOM) / 2.).max(px(20.));
+    Bounds::new(room.origin + point((room.size.width - WIDE) / 2., top), size(WIDE, HIGH))
 }
 
 pub fn open(cx: &mut App) {
     let options = shelf(cx).read(cx).saved.options;
     let hidden = std::env::var_os("VIBETASKS_DRIVE").is_some();
-    let bounds = place(if options { LONG } else { SHORT }, cx);
+    let bounds = place(cx);
     let window = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(TitlebarOptions { title: Some(t("New task").into()), appears_transparent: true, traffic_light_position: None }),

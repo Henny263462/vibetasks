@@ -56,6 +56,7 @@ fn main() {
     gpui_platform::application().with_quit_mode(QuitMode::Explicit).with_assets(assets::Assets).run(move |cx: &mut App| {
         gpui_component::init(cx);
         assets::load_fonts(cx);
+        ui::form::bind_keys(cx);
         shelf::Shelf::install(cx);
         renew::Renew::install(cx);
         data::Data::install(cx);

@@ -1,155 +1,189 @@
-use super::form::{Form, KINDS, Stop};
-use super::widgets::{dot, heading, main_button, pill, small_icon, tip};
-use crate::days::{SHORT, month, today};
+use super::form::{Back, Form, Forth, HIGH, PLACE, Step, VIEW};
+use super::widgets::{chip, dot, pill, small_icon, tip};
+use crate::days::{SHORT, exact, month, today};
 use crate::theme::{Colors, colors};
-use gpui::{Context, Div, FontWeight, Stateful, Window, div, prelude::*, px};
-use gpui_component::input::{IndentInline, Input, MoveDown, MoveUp, OutdentInline, Textarea};
-use vibetasks_core::Date;
+use gpui::{Context, Div, FontWeight, Stateful, Window, div, point, prelude::*, px};
+use gpui_component::input::{IndentInline, Input, OutdentInline, Textarea};
 use vibetasks_core::days::{monday, shift};
-use vibetasks_core::quick::Found;
+use vibetasks_core::model::Kind;
 use vibetasks_lang::t;
 
-fn cap(keys: &'static str, text: &'static str, c: &Colors) -> Div {
-    let key = div().px(px(5.)).rounded(px(5.)).border_1().border_color(c.line).bg(c.panel).text_size(px(11.)).line_height(px(17.)).child(keys);
-    div().flex().flex_none().items_center().gap(px(5.)).child(key).child(text)
-}
+const KINDS: [(&str, Kind); 2] = [("Homework", Kind::Task), ("Exam", Kind::Exam)];
+const SLIDE: f32 = 18.;
 
 impl Form {
-    fn row(&self, stop: Stop, name: &'static str, pills: Vec<Stateful<Div>>, c: &Colors, window: &Window, cx: &Context<Self>) -> Div {
-        let handle = self.handle(stop, cx);
-        let on = handle.is_focused(window);
-        div()
-            .flex()
-            .p(px(7.))
-            .rounded(px(10.))
-            .border_1()
-            .border_color(if on { c.main.into() } else { gpui::transparent_black() })
-            .track_focus(&handle)
-            .child(div().w(px(82.)).flex_none().pt(px(6.)).pl(px(3.)).child(heading(name, c)))
-            .child(div().flex_1().min_w_0().flex().flex_wrap().gap(px(5.)).children(pills))
+    pub(super) fn name(&self) -> &'static str {
+        match self.step {
+            Step::Title => t("New task"),
+            Step::Note => t("Notes"),
+            Step::Subject => t("Subject"),
+            Step::Others => t("Other subject"),
+            Step::Due => t("Due"),
+            Step::Day => month(self.day),
+            Step::List => t("List"),
+        }
     }
 
-    fn days(&self, due: Date, c: &Colors, cx: &mut Context<Self>) -> Vec<Stateful<Div>> {
-        let (first, now) = (monday(due), today());
-        let turn = |name: &'static str, label: &'static str, by: i32, cx: &mut Context<Self>| {
-            let button = small_icon(name, name, c).h(px(42.)).w(px(26.)).tooltip(tip(label, ""));
-            button.on_click(cx.listener(move |form, _, _, cx| form.set_day(shift(due, by), cx)))
-        };
-        let mut all = vec![turn("left", t("Previous week"), -7, cx)];
-        all.extend((0..7).map(|by| {
-            let (day, hover) = (shift(first, by), c.hover);
-            let on = day == due;
+    fn choices(&self, c: &Colors, cx: &mut Context<Self>) -> Stateful<Div> {
+        let mark = div().absolute().top(px(self.mark.now())).left_0().w_full().h(px(HIGH)).rounded(px(8.)).bg(c.soft);
+        let rows = self.rows.iter().enumerate().map(|(at, row)| {
+            let (on, act, text) = (at == self.at, row.act, c.text);
             div()
-                .id(("day", by as usize))
-                .w(px(50.))
-                .h(px(42.))
+                .id(("row", at))
+                .h(px(HIGH))
+                .px(px(10.))
                 .flex()
-                .flex_col()
                 .items_center()
-                .justify_center()
-                .rounded(px(8.))
-                .line_height(px(17.))
+                .gap(px(9.))
+                .text_size(px(13.5))
+                .text_color(if on { c.accent } else { c.mid })
+                .when(on, |line| line.font_weight(FontWeight::MEDIUM))
+                .when(!on, |line| line.hover(move |style| style.text_color(text)))
                 .cursor_pointer()
-                .when(on, |cell| cell.bg(c.main).text_color(c.on_main))
-                .when(!on, |cell| cell.hover(move |style| style.bg(hover)).text_color(if day == now { c.accent } else { c.text }))
-                .child(div().text_size(px(11.)).child(t(SHORT[by as usize])))
-                .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(day.day().to_string()))
-                .on_click(cx.listener(move |form, _, _, cx| form.set_day(day, cx)))
-        }));
-        all.push(turn("right", t("Next week"), 7, cx));
-        all
+                .children(row.color.map(|color| dot(8., color)))
+                .child(div().flex_1().min_w_0().truncate().child(row.name.clone()))
+                .child(div().flex_none().text_size(px(12.)).font_weight(FontWeight::NORMAL).text_color(c.low).child(row.hint.clone()))
+                .on_click(cx.listener(move |form, _, window, cx| form.take(act, window, cx)))
+        });
+        let all = div().relative().flex().flex_col().child(mark).children(rows);
+        div().id("rows").max_h(px(VIEW)).overflow_y_scroll().track_scroll(&self.scroll).child(all)
     }
 
-    fn choices(&self, found: &Found, c: &Colors, window: &Window, cx: &mut Context<Self>) -> Div {
-        let subjects = self.subjects(found, c, cx).into_iter().enumerate().map(|(at, (pick, name, color))| {
-            let on = pick == found.subject;
-            let label = pill(("subject", at), "", on, c).child(dot(8., color)).child(name);
-            label.on_click(cx.listener(move |form, _, _, cx| form.set_subject(pick, cx)))
-        });
-        let subjects = subjects.collect();
-        let (dues, at) = self.dues(found, cx);
-        let day = found.due.filter(|_| at == dues.len() - 1);
-        let dues = dues.into_iter().enumerate().map(|(place, (name, when))| {
-            pill(("due", place), name, place == at, c).on_click(cx.listener(move |form, _, _, cx| form.set_due(when, cx)))
-        });
-        let dues = dues.collect();
-        let kinds =
-            KINDS.map(|(name, kind)| pill(name, t(name), kind == found.kind, c).on_click(cx.listener(move |form, _, _, cx| form.set_kind(kind, cx))));
-        let lists = self.lists(cx);
-        let lists = (lists.len() > 1).then(|| {
-            let pills = lists.into_iter().enumerate().map(|(at, (id, name))| {
-                pill(("list", at), name, id == self.list, c).on_click(cx.listener(move |form, _, _, cx| {
-                    form.list = id;
-                    cx.notify();
-                }))
-            });
-            pills.collect::<Vec<_>>()
-        });
-        let days = day.map(|day| (month(day), self.days(day, c, cx)));
+    fn days(&self, c: &Colors, cx: &mut Context<Self>) -> Div {
+        let (first, now) = (monday(self.day), today());
+        let turn = |name: &'static str, label: &'static str, by: i32, cx: &mut Context<Self>| {
+            let button = small_icon(name, name, c).h(px(44.)).w(px(26.)).tooltip(tip(label, ""));
+            button.on_click(cx.listener(move |form, _, _, cx| {
+                form.day = shift(form.day, by);
+                cx.notify();
+            }))
+        };
+        let week: Vec<_> = (0..7)
+            .map(|by| {
+                let (day, hover) = (shift(first, by), c.hover);
+                let on = day == self.day;
+                div()
+                    .id(("day", by as usize))
+                    .flex_1()
+                    .h(px(44.))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(8.))
+                    .line_height(px(17.))
+                    .cursor_pointer()
+                    .when(on, |cell| cell.bg(c.soft).text_color(c.accent))
+                    .when(!on, |cell| cell.hover(move |style| style.bg(hover)).text_color(if day == now { c.accent } else { c.text }))
+                    .child(div().text_size(px(11.)).child(t(SHORT[by as usize])))
+                    .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(day.day().to_string()))
+                    .on_click(cx.listener(move |form, _, window, cx| {
+                        form.day = day;
+                        form.next(window, cx);
+                    }))
+            })
+            .collect();
+        let (left, right) = (turn("left", t("Previous week"), -7, cx), turn("right", t("Next week"), 7, cx));
+        div().flex().items_center().gap(px(2.)).child(left).children(week).child(right)
+    }
+
+    fn head(&self, c: &Colors, cx: &mut Context<Self>) -> Div {
+        let found = self.found(cx);
+        let subject = self.wish.subject.filter(Option::is_some).and_then(|pick| self.subject_row(pick, cx));
+        let due = self.wish.when.and(found.due).filter(|_| self.step != Step::Due && self.step != Step::Day);
+        let title = div().id("title").min_w_0().truncate().text_size(px(15.5)).font_weight(FontWeight::SEMIBOLD).cursor_pointer();
+        let title = title.child(found.title).on_click(cx.listener(|form, _, window, cx| form.home(window, cx)));
         div()
+            .pb(px(8.))
+            .px(px(3.))
             .flex()
-            .flex_col()
-            .child(self.row(Stop::Subject, t("Subject"), subjects, c, window, cx))
-            .child(self.row(Stop::Due, t("Due"), dues, c, window, cx))
-            .children(days.map(|(name, days)| self.row(Stop::Day, name, days, c, window, cx)))
-            .child(self.row(Stop::Kind, t("Type"), kinds.into(), c, window, cx))
-            .children(lists.map(|lists| self.row(Stop::List, t("List"), lists, c, window, cx)))
+            .items_center()
+            .gap(px(8.))
+            .child(title)
+            .when(found.kind == Kind::Exam, |line| line.child(chip(t("Exam"), c.danger.into(), c)))
+            .children(subject.map(|row| chip(row.name, row.color.unwrap_or(c.low.into()), c)))
+            .children(due.map(|due| chip(exact(due), c.mid.into(), c)))
     }
 
-    fn foot(&self, ready: bool, c: &Colors, window: &Window, cx: &mut Context<Self>) -> Div {
-        let handle = self.handle(Stop::Save, cx);
-        let on = handle.is_focused(window);
-        let save = main_button("save", t("Save"), c)
-            .h(px(32.))
-            .rounded(px(8.))
-            .when(!ready, |button| button.opacity(0.5))
-            .on_click(cx.listener(|form, _, window, cx| form.save(window, cx)));
-        let ring = div().p(px(2.)).rounded(px(11.)).border_1().border_color(if on { c.main.into() } else { gpui::transparent_black() });
+    fn body(&self, c: &Colors, cx: &mut Context<Self>) -> Div {
+        match self.step {
+            Step::Title => {
+                let kind = self.found(cx).kind;
+                let kinds =
+                    KINDS.map(|(name, own)| pill(name, t(name), own == kind, c).on_click(cx.listener(move |form, _, _, cx| form.set_kind(own, cx))));
+                let line = div().h(px(42.)).flex().items_center().text_size(px(19.));
+                let input = Input::new(&self.title).appearance(false).bordered(false).focus_bordered(false).px(px(3.)).text_size(px(19.));
+                div().child(line.child(input)).child(div().pt(px(6.)).flex().gap(px(5.)).children(kinds))
+            }
+            Step::Note => {
+                let note = Textarea::new(&self.note).appearance(false).bordered(false).h(gpui::relative(1.));
+                div().child(div().h(px(76.)).text_size(px(13.5)).child(note))
+            }
+            Step::Day => div().child(self.days(c, cx)),
+            _ => div().child(self.choices(c, cx)),
+        }
+    }
+
+    fn foot(&self, c: &Colors, cx: &mut Context<Self>) -> Div {
+        let cap = |keys: &'static str, text: &'static str| {
+            let key = div().px(px(5.)).rounded(px(5.)).bg(c.hover).text_size(px(11.)).line_height(px(17.)).child(keys);
+            div().flex().flex_none().items_center().gap(px(5.)).child(key).child(text)
+        };
+        let (last, text) = (self.is_last(cx), c.text);
+        let tab = (self.step != Step::Note).then(|| cap("Tab", t("Change")));
+        let next = cap("Enter", if last { t("Save") } else { t("Next") }).id("next").cursor_pointer().hover(move |style| style.text_color(text));
         div()
             .pt(px(10.))
+            .px(px(3.))
             .flex()
             .items_center()
             .gap(px(13.))
             .text_size(px(12.))
             .text_color(c.low)
-            .child(cap("Tab", t("Next"), c))
-            .child(cap("← →", t("Choose"), c))
-            .child(cap("Enter", t("Save"), c))
-            .child(cap("Esc", t("Close"), c))
-            .child(div().flex_1())
-            .child(ring.track_focus(&handle).child(save))
+            .children(tab)
+            .when(self.step == Step::Day, |foot| foot.child(cap("↑ ↓", t("Week"))))
+            .child(next.on_click(cx.listener(|form, _, window, cx| form.next(window, cx))))
+            .child(cap("Esc", if self.step == Step::Title { t("Close") } else { t("Back") }))
+    }
+
+    fn move_on(&mut self, window: &Window) {
+        if let Some(roll) = &self.roll {
+            self.scroll.set_offset(point(px(0.), px(-roll.now())));
+            if !roll.is_moving() {
+                self.roll = None;
+            }
+        }
+        if self.roll.is_some() || self.mark.is_moving() || self.turn.is_moving() {
+            window.request_animation_frame();
+        }
     }
 }
 
 impl Render for Form {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let c = colors(cx);
-        let found = self.found(cx);
-        let ready = !self.title.read(cx).value().trim().is_empty();
-        let edge = |stop, cx: &Context<Self>| if self.handle(stop, cx).is_focused(window) { c.main } else { c.line };
-        let plate = || div().rounded(px(11.)).border_1().bg(c.panel);
-        let title = plate().h(px(46.)).px(px(4.)).flex().items_center().border_color(edge(Stop::Title, cx)).text_size(px(16.));
-        let title = title.child(Input::new(&self.title).appearance(false).bordered(false).focus_bordered(false).text_size(px(16.)));
-        let note = plate().h(px(74.)).p(px(3.)).border_color(edge(Stop::Note, cx)).text_size(px(13.5));
-        let note = note.child(Textarea::new(&self.note).appearance(false).bordered(false).h(gpui::relative(1.)));
+        self.move_on(window);
+        let (c, side) = (colors(cx), self.turn.now());
+        let head = (self.step != Step::Title).then(|| self.head(&c, cx));
+        let body = self.body(&c, cx).relative().left(px(side * SLIDE)).opacity(1. - side.abs());
         div()
+            .key_context(PLACE)
+            .track_focus(&self.board)
+            .on_action(cx.listener(|form, _: &Forth, window, cx| form.tab(1, window, cx)))
+            .on_action(cx.listener(|form, _: &Back, window, cx| form.tab(-1, window, cx)))
             .flex()
             .flex_col()
-            .gap(px(6.))
-            .capture_action(cx.listener(|_, _: &IndentInline, window, cx| {
-                window.focus_next(cx);
+            .overflow_x_hidden()
+            .capture_action(cx.listener(|form, _: &IndentInline, window, cx| {
+                form.tab(1, window, cx);
                 cx.stop_propagation();
             }))
-            .capture_action(cx.listener(|_, _: &OutdentInline, window, cx| {
-                window.focus_prev(cx);
+            .capture_action(cx.listener(|form, _: &OutdentInline, window, cx| {
+                form.tab(-1, window, cx);
                 cx.stop_propagation();
             }))
-            .capture_action(cx.listener(|form, _: &MoveUp, window, cx| form.subject_by(-1, window, cx)))
-            .capture_action(cx.listener(|form, _: &MoveDown, window, cx| form.subject_by(1, window, cx)))
             .on_key_down(cx.listener(Self::key))
-            .child(title)
-            .child(self.choices(&found, &c, window, cx))
-            .child(note)
-            .child(self.foot(ready, &c, window, cx))
+            .children(head)
+            .child(body)
+            .child(self.foot(&c, cx))
     }
 }
