@@ -1,0 +1,20 @@
+[package]
+name = "vibetasks-sync"
+version.workspace = true
+license.workspace = true
+edition = "2024"
+
+[dependencies]
+anyhow = "1"
+jiff = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+vibesync = { git = "https://github.com/Henny263462/vibesync", tag = "v0.1.0" }
+vibetasks-core = { path = "../core" }
+vibetasks-store = { path = "../store" }
+
+[dev-dependencies]
+rusqlite = { version = "0.44", features = ["bundled"] }
+tempfile = "3"
+tokio = { version = "1", features = ["full"] }
+vibesync-server = { git = "https://github.com/Henny263462/vibesync", tag = "v0.1.0" }

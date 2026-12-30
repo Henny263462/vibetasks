@@ -68,7 +68,11 @@ fn old_numbers_become_ids_once_and_with_a_backup() {
     let rows = [
         (moving::SUBJECTS, 1, r##"{"id":1,"name":"Mathe","color":"#2f7de1"}"##),
         (moving::SUBJECTS, 2, r##"{"id":2,"name":"Kunst","color":"#d9601c"}"##),
-        (moving::TASKS, 3, r#"{"id":3,"title":"S. 42","note":"","subject":1,"kind":"task","due":"2027-01-04","made":"2026-12-30T10:00:00","done":null}"#),
+        (
+            moving::TASKS,
+            3,
+            r#"{"id":3,"title":"S. 42","note":"","subject":1,"kind":"task","due":"2027-01-04","made":"2026-12-30T10:00:00","done":null}"#,
+        ),
         (moving::TASKS, 4, r#"{"id":4,"title":"Bild","subject":2,"kind":"exam","made":"2026-12-30T11:00:00"}"#),
         (moving::TASKS, 5, r#"{"id":5,"title":"Verwaist","subject":99,"made":"2026-12-30T12:00:00"}"#),
         (moving::TASKS, 9, "{"),

@@ -46,7 +46,8 @@ impl Book {
                     let old = self.task(task.id);
                     let kept = old.is_some_and(|old| old.list.is_some() && old.subject == task.subject);
                     let named = |id| {
-                        let fresh = out.iter().find_map(|change| if let Change::Subject(own) = change { (own.id == id).then_some(own) } else { None });
+                        let fresh =
+                            out.iter().find_map(|change| if let Change::Subject(own) = change { (own.id == id).then_some(own) } else { None });
                         self.subject(id).or(fresh)
                     };
                     let subject = task.subject.and_then(named).map(|subject| (subject.name.clone(), subject.color.clone()));
