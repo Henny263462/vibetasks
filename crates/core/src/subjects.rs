@@ -1,3 +1,4 @@
+#[derive(PartialEq)]
 pub struct Known {
     pub name: &'static str,
     pub color: &'static str,

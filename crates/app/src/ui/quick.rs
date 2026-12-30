@@ -6,7 +6,7 @@ use gpui::{Context, Div, Entity, EventEmitter, Subscription, Window, div, prelud
 use gpui_component::input::{Input, InputEvent, InputState};
 use vibetasks_core::Date;
 use vibetasks_core::model::Kind;
-use vibetasks_core::quick::{Found, Pick};
+use vibetasks_core::quick::{Found, Pick, Wish};
 use vibetasks_lang::{t, tf};
 
 pub struct Quick {
@@ -46,7 +46,7 @@ impl Quick {
             return None;
         }
         let data = data(cx).read(cx);
-        let mut found = data.read(&text);
+        let mut found = data.read(&text, Wish::default());
         if let (None, Some(id)) = (found.subject, self.subject) {
             found.subject = Some(Pick::Own(id));
             if found.due.is_none() && found.kind == Kind::Task {
@@ -62,7 +62,7 @@ impl Quick {
 
     fn add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(found) = self.found(cx) else { return };
-        if !data(cx).update(cx, |data, cx| data.add(found, cx)) {
+        if !data(cx).update(cx, |data, cx| data.add(found, String::new(), cx)) {
             return;
         }
         self.input.update(cx, |input, cx| input.set_value("", window, cx));

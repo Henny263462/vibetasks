@@ -38,7 +38,7 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 - Timetable with double lessons, A and B weeks, rooms and your own times. Drag a lesson to move it
 - Calendar with everything that is due, and the lessons of each day
 - Reminders from Windows the evening before, in the morning and some days before an exam, even when VibeTasks is closed
-- A small field for a new task from any other app, with `Ctrl Alt H`
+- A small field for a new task from any other app, with `Ctrl Alt H`. `Tab` opens subject, date, type and notes, all without the mouse. In the settings you can have them open from the start
 - Notes for each task, search, and undo for everything you tick off or delete
 - Takes over tasks and timetable from the old Hausi
 - Light, dark or like Windows, ten accent colours and six backgrounds
@@ -50,6 +50,9 @@ It does not manage grades, and it does not sync with other devices.
 | Key | What happens |
 | --- | --- |
 | `Ctrl Alt H` | New task from any other app |
+| `Tab`, `Shift Tab` | In that field: show the options, then next or previous one |
+| Arrow keys | Choose in the selected row. In the first field, up and down change the subject |
+| `Shift Enter` | Jump to the notes, and there a new line |
 | `Ctrl N` | New task |
 | `Ctrl 1` to `Ctrl 4` | Tasks, calendar, timetable, done |
 | `Ctrl F` | Search |

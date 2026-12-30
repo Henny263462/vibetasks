@@ -38,8 +38,12 @@ impl Settings {
             true => t("Another program already uses this shortcut."),
             false => t("Opens a small field for a new task while you are in another app."),
         };
+        let kinds = [(t("Short"), false), (t("With options"), true)];
+        let kinds = kinds.map(|(label, new)| self.pick(choice(label, saved.options == new, c), cx, move |saved| saved.options = new));
+        let form = t("Tab takes you through subject, date, type and notes. In the short field, Tab shows the options too.");
         let mut lines = vec![
             self.line(t("Shortcut Ctrl Alt H"), note, c, keys),
+            self.line(t("Field for new tasks"), form, c, choices(c).children(kinds)),
             self.line(t("Keep running when closed"), t("VibeTasks stays next to the clock, so the shortcut keeps working."), c, stay),
         ];
         if Renew::official() && saved.background {

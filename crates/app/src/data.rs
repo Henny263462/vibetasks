@@ -3,7 +3,7 @@ use gpui::{App, AppContext, Context, Entity, EventEmitter, Global, Task as Work}
 use jiff::civil::Date;
 use std::time::Duration;
 use vibetasks_core::model::{Kind, Subject, Task};
-use vibetasks_core::quick::{Around, Found, Pick, read};
+use vibetasks_core::quick::{Around, Found, Pick, Wish, read};
 use vibetasks_core::subjects;
 use vibetasks_lang::{t, tf};
 use vibetasks_store::book::{Book, Change};
@@ -105,9 +105,9 @@ impl Data {
         }
     }
 
-    pub fn read(&self, text: &str) -> Found {
+    pub fn read(&self, text: &str, wish: Wish) -> Found {
         let (book, today) = (&self.book, today());
-        read(text, &Around { subjects: &book.subjects, lessons: &book.lessons, frame: &book.frame, today })
+        read(text, wish, &Around { subjects: &book.subjects, lessons: &book.lessons, frame: &book.frame, today })
     }
 
     pub fn named(&mut self, name: &str, changes: &mut Vec<Change>) -> u64 {
@@ -121,7 +121,7 @@ impl Data {
         id
     }
 
-    pub fn add(&mut self, found: Found, cx: &mut Context<Self>) -> bool {
+    pub fn add(&mut self, found: Found, note: String, cx: &mut Context<Self>) -> bool {
         let mut changes = Vec::new();
         let subject = found.subject.map(|pick| match pick {
             Pick::Own(id) => id,
@@ -129,7 +129,7 @@ impl Data {
         });
         let id = self.fresh();
         let Found { title, kind, due, .. } = found;
-        changes.push(Change::Task(Task { id, title, subject, kind, due, made: Some(now()), ..Task::default() }));
+        changes.push(Change::Task(Task { id, title, note, subject, kind, due, made: Some(now()), ..Task::default() }));
         self.make(changes, cx).is_some()
     }
 

@@ -1,4 +1,5 @@
 use crate::data::data;
+use crate::stage::stage;
 use crate::ui::window::Main;
 use gpui::{
     AnyWindowHandle, App, AsyncApp, Entity, Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput,
@@ -14,6 +15,7 @@ enum Step {
     Say(String),
     Book(Book),
     Open(u64),
+    Small,
     Key(String),
     Type(String),
     Click([f32; 2]),
@@ -64,6 +66,7 @@ pub fn start(handle: AnyWindowHandle, main: Entity<Main>, cx: &mut App) {
                 Step::Wait(time) => *time,
                 _ => 0,
             };
+            let handle = cx.update(|cx| stage(cx).read(cx).quick).unwrap_or(handle);
             let done = handle.update(cx, |_, window, cx| run(step, &main, window, cx));
             if let Err(error) = done {
                 eprintln!("{error:#}");
@@ -87,6 +90,7 @@ fn run(step: Step, main: &Entity<Main>, window: &mut Window, cx: &mut App) {
             data.make(changes.collect(), cx);
         }),
         Step::Open(id) => main.update(cx, |main, cx| main.pick(Some(id), window, cx)),
+        Step::Small => cx.defer(crate::ui::capture::open),
         Step::Key(keys) => {
             for part in keys.leak().split(' ') {
                 window.dispatch_keystroke(Keystroke::parse(part).expect("keys"), cx);

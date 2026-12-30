@@ -10,7 +10,7 @@ const EXAMS: &[&str] = &["arbeit", "klausur", "test", "prüfung", "lernkontrolle
 const WORKS: &[&str] = &["hausarbeit", "facharbeit", "gruppenarbeit", "partnerarbeit", "projektarbeit"];
 const JOINS: &[&str] = &["in", "für", "for"];
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum Pick {
     Own(u64),
     New(&'static Known),
@@ -23,6 +23,13 @@ pub struct Found {
     pub kind: Kind,
     pub due: Option<Date>,
     pub guessed: bool,
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct Wish {
+    pub subject: Option<Option<Pick>>,
+    pub kind: Option<Kind>,
+    pub when: Option<When>,
 }
 
 pub struct Around<'a> {
@@ -101,7 +108,7 @@ fn due(when: Option<When>, subject: Option<Pick>, kind: Kind, around: &Around) -
     }
 }
 
-pub fn read(text: &str, around: &Around) -> Found {
+pub fn read(text: &str, wish: Wish, around: &Around) -> Found {
     let mut shown: Vec<&str> = text.split_whitespace().collect();
     let mut words: Vec<String> = shown.iter().map(|word| plain(word)).collect();
     let when = find(&words, around.today).map(|hit| {
@@ -109,9 +116,11 @@ pub fn read(text: &str, around: &Around) -> Found {
         words.drain(hit.from..hit.to);
         hit.when
     });
-    let kind = if words.iter().any(|word| is_exam(word)) { Kind::Exam } else { Kind::Task };
+    let kind = wish.kind.unwrap_or(if words.iter().any(|word| is_exam(word)) { Kind::Exam } else { Kind::Task });
     let found = subject(&words, around.subjects);
-    if let Some((from, to, _, true)) = found {
+    let seen = found.map(|(_, _, pick, _)| pick);
+    let subject = wish.subject.unwrap_or(seen);
+    if let Some((from, to, _, true)) = found.filter(|_| subject == seen) {
         if from == 0 {
             shown.drain(..to);
         } else if to == words.len() {
@@ -120,11 +129,10 @@ pub fn read(text: &str, around: &Around) -> Found {
         }
     }
     let mut title = shown.join(" ").trim_matches([' ', ',', ':', '-', '–']).to_string();
-    let subject = found.map(|(_, _, pick, _)| pick);
     if title.is_empty() && (subject.is_some() || when.is_some()) {
         title = t("Homework").into();
     }
-    let (due, guessed) = due(when, subject, kind, around);
+    let (due, guessed) = due(wish.when.or(when), subject, kind, around);
     Found { title, subject, kind, due, guessed }
 }
 

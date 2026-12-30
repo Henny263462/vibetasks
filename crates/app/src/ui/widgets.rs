@@ -169,7 +169,7 @@ pub fn dot(size: f32, color: impl Into<Hsla>) -> Div {
 }
 
 pub fn pill(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool, c: &Colors) -> Stateful<Div> {
-    let hover = c.line;
+    let (label, hover) = (label.into(), c.line);
     div()
         .id(id)
         .h(px(28.))
@@ -184,5 +184,5 @@ pub fn pill(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool, 
         .text_color(if on { c.accent } else { c.mid })
         .cursor_pointer()
         .when(!on, |pill| pill.hover(move |style| style.bg(hover)))
-        .child(label.into())
+        .when(!label.is_empty(), |pill| pill.child(label))
 }
