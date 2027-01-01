@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/logo.svg" width="96" alt="VibeTasks"></p>
 <h1 align="center">VibeTasks</h1>
 <p align="center">Homework, exams and your timetable in one fast app.</p>
-<p align="center"><a href="https://github.com/Henny263462/vibetasks/releases/latest/download/VibeTasks-Setup.exe">Download for Windows</a> · <a href="https://henny263462.github.io/vibetasks/">Website</a> · <a href="https://henny263462.github.io/vibe/">All Vibe apps</a></p>
+<p align="center"><a href="https://github.com/henny-apps/vibetasks/releases/latest/download/VibeTasks-Setup.exe">Download for Windows</a> · <a href="https://henny-apps.github.io/vibetasks/">Website</a> · <a href="https://henny-apps.github.io/vibe/">All Vibe apps</a></p>
 
 ![The task list with an open exam next to it](docs/shots/start-light.webp)
 
@@ -13,8 +13,8 @@ The interface speaks English and German, and it understands tasks in both langua
 
 For Windows 10 and 11, 64-bit:
 
-- [VibeTasks-Setup.exe](https://github.com/Henny263462/vibetasks/releases/latest/download/VibeTasks-Setup.exe) installs it for your account, without administrator rights. You can remove it in the Windows settings.
-- [VibeTasks.exe](https://github.com/Henny263462/vibetasks/releases/latest/download/VibeTasks.exe) is the portable version: one file that runs from anywhere.
+- [VibeTasks-Setup.exe](https://github.com/henny-apps/vibetasks/releases/latest/download/VibeTasks-Setup.exe) installs it for your account, without administrator rights. You can remove it in the Windows settings.
+- [VibeTasks.exe](https://github.com/henny-apps/vibetasks/releases/latest/download/VibeTasks.exe) is the portable version: one file that runs from anywhere.
 
 The files are not signed, so Windows may warn you on the first start. Choose "More info" and then "Run anyway" if you trust them, or [build it yourself](#build).
 
@@ -26,7 +26,7 @@ Under Settings, Updates you can turn this off or change the channel:
 | Channel | What you get |
 | --- | --- |
 | Release | Finished versions |
-| Dev | A new build after every change to the program. It may have bugs. Also under [Releases](https://github.com/Henny263462/vibetasks/releases) |
+| Dev | A new build after every change to the program. It may have bugs. Also under [Releases](https://github.com/henny-apps/vibetasks/releases) |
 
 If you go back from Dev to Release, you keep your build until a newer release is out.
 The check asks GitHub for the list of versions and sends nothing about you or your tasks. A program you built yourself does not update.

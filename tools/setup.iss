@@ -1,5 +1,5 @@
 ﻿#define Name "VibeTasks"
-#define Page "https://github.com/Henny263462/vibetasks"
+#define Page "https://github.com/henny-apps/vibetasks"
 #define Base Pos("-", Version) > 0 ? Copy(Version, 1, Pos("-", Version) - 1) : Version
 
 [Setup]

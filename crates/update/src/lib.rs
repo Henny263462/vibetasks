@@ -11,5 +11,5 @@ pub use pick::{Channel, Offer};
 pub use semver::Version;
 pub use swap::{beside, swap, sweep};
 
-pub const HOME: &str = "https://api.github.com/repos/Henny263462/vibetasks";
+pub const HOME: &str = "https://api.github.com/repos/henny-apps/vibetasks";
 pub const FILE: &str = "VibeTasks.exe";
